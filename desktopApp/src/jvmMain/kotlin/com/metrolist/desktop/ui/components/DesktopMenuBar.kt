@@ -111,6 +111,7 @@ import com.metrolist.shared.generated.resources.menu_window
 import com.metrolist.shared.generated.resources.menu_zoom
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
+import com.metrolist.shared.generated.resources.smart_shuffle
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.tray_quit_metrolist
 import com.metrolist.shared.generated.resources.user
@@ -580,17 +581,19 @@ fun FrameWindowScope.DesktopMenuBar(
                         text = stringResource(Res.string.menu_shuffle_off),
                         icon = menuIcon(shufflePainter),
                         selected = !PlayerState.shuffleEnabled,
-                        onClick = {
-                            if (PlayerState.shuffleEnabled) PlayerState.toggleShuffle()
-                        },
+                        onClick = { PlayerState.setShuffleMode(PlayerState.ShuffleSelection.NORMAL) },
                     )
                     RadioButtonItem(
                         text = stringResource(Res.string.menu_shuffle_on),
                         icon = menuIcon(shufflePainter),
-                        selected = PlayerState.shuffleEnabled,
-                        onClick = {
-                            if (!PlayerState.shuffleEnabled) PlayerState.toggleShuffle()
-                        },
+                        selected = PlayerState.shuffleEnabled && !PlayerState.smartShuffleEnabled,
+                        onClick = { PlayerState.setShuffleMode(PlayerState.ShuffleSelection.SHUFFLE) },
+                    )
+                    RadioButtonItem(
+                        text = stringResource(Res.string.smart_shuffle),
+                        icon = menuIcon(shufflePainter),
+                        selected = PlayerState.smartShuffleEnabled,
+                        onClick = { PlayerState.setShuffleMode(PlayerState.ShuffleSelection.SMART) },
                     )
                 }
                 Menu(stringResource(Res.string.menu_repeat)) {

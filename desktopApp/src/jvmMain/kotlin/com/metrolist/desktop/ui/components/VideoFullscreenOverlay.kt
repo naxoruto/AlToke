@@ -927,12 +927,15 @@ private fun FullscreenVideoControls(
                             if (!isListenTogetherGuest) {
                                 {
                                     onUserInteract()
-                                    PlayerState.toggleShuffle()
+                                    PlayerState.setShuffleMode(PlayerState.ShuffleSelection.SHUFFLE)
                                 }
                             } else {
                                 null
                             },
                         isShuffled = PlayerState.shuffleEnabled,
+                        onNormalClick = PlayerState.shuffleSelectionAction(PlayerState.ShuffleSelection.NORMAL),
+                        onSmartShuffleClick = PlayerState.shuffleSelectionAction(PlayerState.ShuffleSelection.SMART),
+                        isSmartShuffled = PlayerState.smartShuffleEnabled,
                         onRepeatClick =
                             if (!isListenTogetherGuest) {
                                 {

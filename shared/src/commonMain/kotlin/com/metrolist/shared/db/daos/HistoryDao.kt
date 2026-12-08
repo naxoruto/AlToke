@@ -30,6 +30,9 @@ import kotlinx.datetime.LocalDateTime
 
 @Dao
 interface HistoryDao {
+    @Query("SELECT DISTINCT songId FROM event WHERE timestamp >= :sinceMs")
+    suspend fun recentlyPlayedSongIds(sinceMs: Long): List<String>
+
     @Query("SELECT encodedValue FROM history_stat_exclusion WHERE kind = 'prepared' AND value = 'scope'")
     suspend fun historyExclusionScope(): String?
 
