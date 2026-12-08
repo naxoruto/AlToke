@@ -37,6 +37,7 @@ import com.metrolist.shared.generated.resources.undo
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.playback.QUEUE_SOURCE_SMART_SHUFFLE
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -118,7 +119,8 @@ internal fun DesktopQueueContent(
         isSaved = false,
         isDownloaded = false,
         isSuggested = isSuggested,
-        canRemove = !isSuggested,
+        isSmartRecommendation = queueIndex >= 0 && queueSourceTitle == QUEUE_SOURCE_SMART_SHUFFLE,
+        canRemove = queueIndex >= 0,
         queueIndex = queueIndex,
         entryKey = entryKey,
         uniqueKey = if (isSuggested) "rec_$entryKey" else entryKey.toString(),

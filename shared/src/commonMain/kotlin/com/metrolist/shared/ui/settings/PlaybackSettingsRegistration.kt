@@ -19,6 +19,7 @@ import com.metrolist.shared.settings.KeepScreenOnMode
 import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SmartShuffleFrequency
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatPlaybackPitch
 import com.metrolist.shared.utils.formatPlaybackSpeed
@@ -328,6 +329,39 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 description = stringResource(Res.string.persistent_shuffle_desc),
                 checked = settings.persistentShuffleAcrossQueues,
             ) { settings.persistentShuffleAcrossQueues = it }
+            if (host.platform == SettingsPlatform.DESKTOP) {
+                val smartShuffleChoices =
+                    listOf(
+                        SettingsChoice(
+                            SmartShuffleFrequency.ADAPTIVE.name,
+                            stringResource(Res.string.smart_shuffle_frequency_automatic),
+                        ),
+                        SettingsChoice(
+                            SmartShuffleFrequency.EVERY_2.name,
+                            stringResource(Res.string.smart_shuffle_frequency_every_songs, 2),
+                        ),
+                        SettingsChoice(
+                            SmartShuffleFrequency.EVERY_3.name,
+                            stringResource(Res.string.smart_shuffle_frequency_every_songs, 3),
+                        ),
+                        SettingsChoice(
+                            SmartShuffleFrequency.EVERY_4.name,
+                            stringResource(Res.string.smart_shuffle_frequency_every_songs, 4),
+                        ),
+                        SettingsChoice(
+                            SmartShuffleFrequency.EVERY_6.name,
+                            stringResource(Res.string.smart_shuffle_frequency_every_songs, 6),
+                        ),
+                    )
+                choice(
+                    id = "smartShuffleFrequency",
+                    title = stringResource(Res.string.smart_shuffle_frequency),
+                    valueLabel = smartShuffleChoices.first { it.id == settings.smartShuffleFrequency.name }.label,
+                    choices = smartShuffleChoices,
+                    selectedChoiceId = settings.smartShuffleFrequency.name,
+                    description = stringResource(Res.string.smart_shuffle_frequency_desc),
+                ) { settings.smartShuffleFrequency = SmartShuffleFrequency.valueOf(it) }
+            }
             switch(
                 id = "preventDuplicates",
                 title = stringResource(Res.string.prevent_duplicate_tracks_in_queue),

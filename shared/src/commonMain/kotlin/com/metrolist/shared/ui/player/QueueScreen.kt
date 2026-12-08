@@ -145,6 +145,7 @@ import com.metrolist.shared.generated.resources.saved_to_library
 import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.select_track_by_artist
 import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.smart_shuffle_recommendation
 import com.metrolist.shared.generated.resources.suggested_tracks
 import com.metrolist.shared.generated.resources.undo
 import com.metrolist.shared.generated.resources.unlock_queue
@@ -281,6 +282,7 @@ data class QueueTrack(
     val isSaved: Boolean,
     val isDownloaded: Boolean = false,
     val isSuggested: Boolean = false,
+    val isSmartRecommendation: Boolean = false,
     val canRemove: Boolean = true,
     val queueIndex: Int = -1,
     val entryKey: Long = -1L,
@@ -1529,6 +1531,7 @@ private fun TrackItem(
                 ) {
                     MetadataIcons(track = track)
                     if (
+                        track.isSmartRecommendation ||
                         track.isLiked ||
                         track.isExplicit ||
                         track.isSaved ||
@@ -1594,6 +1597,14 @@ private fun MetadataIcons(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(1.3.dp),
     ) {
+        if (track.isSmartRecommendation) {
+            Icon(
+                imageVector = MetrolistIcons.Outlined.AutoAwesome,
+                contentDescription = stringResource(Res.string.smart_shuffle_recommendation),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(15.dp),
+            )
+        }
         if (track.isLiked) {
             Icon(
                 imageVector = SongStatusIcons.Liked,

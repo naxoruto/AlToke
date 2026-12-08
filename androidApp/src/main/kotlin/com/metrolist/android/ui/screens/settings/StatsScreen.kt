@@ -108,6 +108,7 @@ fun StatsScreen(
         onExport = { shareImage(context, it, shareLabel) },
         state =
             StatisticsUiState(
+                source = uiState.source,
                 period = uiState.period,
                 mode = uiState.mode,
                 dateRange = uiState.dateRange,
@@ -125,6 +126,7 @@ fun StatsScreen(
                 errorMessage = if (uiState.loadFailed) stringResource(Res.string.statistics_load_failed) else null,
             ),
         onPeriodSelected = { viewModel.setPeriod(it) },
+        onSourceSelected = viewModel::setSource,
         onDateRangeSelected = { viewModel.setPeriod(uiState.period, it) },
         onRefresh = viewModel::refreshStats,
         onModeSelected = viewModel::setMode,

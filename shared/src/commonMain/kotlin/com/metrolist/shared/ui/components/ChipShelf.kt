@@ -101,7 +101,7 @@ fun <T> ChipShelf(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ShelfChip(
+fun ShelfChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,

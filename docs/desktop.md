@@ -1,5 +1,9 @@
 # Desktop
 
+## Smart shuffle
+
+The desktop player offers Normal, Shuffle and Smart shuffle controls: three buttons in the player and the fullscreen controls, and a three-option menu on the top bar shuffle button and under the app menu's Shuffle submenu. The queue panel's shuffle button and the keyboard shortcut keep toggling plain shuffle. Smart shuffle draws a random related song from the full YouTube Music radio of the song before each gap. The spacing is adjustable in Settings > Playback > Queue: Automatic uses three original songs in short queues, four in medium queues and six in queues with at least 60 original songs, and the fixed options space recommendations every two, three, four or six songs. It skips songs already in the queue, liked songs, songs played in the past seven days and suggestions already used in the current queue. A radio that returns no usable song retries that seed once on a later pass and then retires it until the queue wraps. Suggested songs have a sparkle marker in the queue. Leaving Smart shuffle removes upcoming suggestions and lets the current song finish. The mode is a saved preference and the saved playback queue omits upcoming suggestions.
+
 ## Page chrome
 
 The desktop content surface has no tonal elevation. An elevated parent tints nested Scaffold surfaces while top bars draw their raw theme color, leaving a dark band above the tinted body. Keeping the parent at zero elevation makes page bars and bodies use the same theme surface. This applies to every page in the desktop content host. Settings overlays and dialogs keep their own surfaces. Listen Together's lobby omits its top bar when it has no title, navigation or actions; an active room keeps its toolbar.
