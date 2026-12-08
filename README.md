@@ -4,9 +4,11 @@
 
 Al Toke es un reproductor de YouTube Music con un toque chileno, basado en [Metrolist](https://github.com/MetrolistGroup/Metrolist). El proyecto parte de su reproductor para Android, iOS y escritorio. Las primeras pruebas de Al Toke serán en Windows.
 
-## En desarrollo
+## Novedades
 
-El modo aleatorio inteligente está planificado. Intercalará recomendaciones de YouTube Music en la cola para descubrir canciones que todavía no tienes en tus «Me gusta» ni has escuchado en los últimos siete días.
+**Modo aleatorio inteligente (escritorio).** Tres controles —Normal, Aleatorio y Aleatorio inteligente— en el reproductor, la pantalla completa, la barra de título y el menú. En el modo inteligente la cola intercala una canción que no tienes en «Me gusta», que no has escuchado en los últimos siete días y que no está ya en la cola; cada sugerencia sale al azar de la radio de YouTube Music de la canción anterior al hueco. La frecuencia se ajusta en Ajustes › Reproducción › Cola, y al salir del modo se retiran las sugerencias pendientes mientras la canción actual termina.
+
+Las pruebas de Al Toke son por ahora en Windows; la paridad en Android está pendiente.
 
 [Guía de desarrollo](docs/development.md) · [Licencia GPL-3.0](LICENSE)
 
