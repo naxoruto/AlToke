@@ -172,6 +172,7 @@ import com.metrolist.shared.generated.resources.menu_shuffle_on
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.playback_normal
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.queued
@@ -184,6 +185,7 @@ import com.metrolist.shared.generated.resources.search_history_keyboard_hint
 import com.metrolist.shared.generated.resources.search_music
 import com.metrolist.shared.generated.resources.search_placeholder
 import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.smart_shuffle
 import com.metrolist.shared.generated.resources.stop_downloading
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
@@ -362,7 +364,13 @@ fun DesktopWindowScope.TopBarWithPlayer(
     val isWindowTight = AdaptiveWidthBreakpoint.of(adaptiveInfo.windowSizeClass.minWidthDp.dp) < AdaptiveWidthBreakpoint.LARGE
 
     val shuffleStateDescription =
-        stringResource(if (PlayerState.shuffleEnabled) Res.string.menu_shuffle_on else Res.string.menu_shuffle_off)
+        stringResource(
+            when {
+                PlayerState.smartShuffleEnabled -> Res.string.smart_shuffle
+                PlayerState.shuffleEnabled -> Res.string.menu_shuffle_on
+                else -> Res.string.menu_shuffle_off
+            },
+        )
     val repeatStateDescription =
         stringResource(
             when (PlayerState.repeatMode) {
@@ -425,17 +433,76 @@ fun DesktopWindowScope.TopBarWithPlayer(
                                 horizontalArrangement = Arrangement.Center,
                             ) {
                                 if (!isWindowTight) {
-                                    IconButton(
-                                        onClick = { PlayerState.toggleShuffle() },
-                                        modifier = Modifier.size(40.dp).semantics { stateDescription = shuffleStateDescription },
-                                        shapes = IconButtonDefaults.shapes(),
-                                    ) {
-                                        Icon(
-                                            MetrolistIcons.Rounded.Shuffle,
-                                            contentDescription = stringResource(Res.string.shuffle),
-                                            tint = if (PlayerState.shuffleEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp),
-                                        )
+                                    var shuffleMenuExpanded by remember { mutableStateOf(false) }
+                                    Box {
+                                        IconButton(
+                                            onClick = { shuffleMenuExpanded = true },
+                                            modifier = Modifier.size(40.dp).semantics { stateDescription = shuffleStateDescription },
+                                            shapes = IconButtonDefaults.shapes(),
+                                        ) {
+                                            Icon(
+                                                MetrolistIcons.Rounded.Shuffle,
+                                                contentDescription = stringResource(Res.string.shuffle),
+                                                tint =
+                                                    if (PlayerState.shuffleEnabled) {
+                                                        colorScheme.primary
+                                                    } else {
+                                                        colorScheme.onSurfaceVariant
+                                                    },
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = shuffleMenuExpanded,
+                                            onDismissRequest = { shuffleMenuExpanded = false },
+                                            modifier = Modifier.widthIn(min = 180.dp).background(colorScheme.surfaceContainerHigh),
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(Res.string.playback_normal)) },
+                                                leadingIcon = { Icon(MetrolistIcons.Default.MusicNote, contentDescription = null) },
+                                                trailingIcon = {
+                                                    if (!PlayerState.shuffleEnabled) {
+                                                        Icon(
+                                                            MetrolistIcons.Default.Check,
+                                                            contentDescription = null,
+                                                        )
+                                                    }
+                                                },
+                                                onClick = {
+                                                    shuffleMenuExpanded = false
+                                                    PlayerState.setShuffleMode(PlayerState.ShuffleSelection.NORMAL)
+                                                },
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(Res.string.shuffle)) },
+                                                leadingIcon = { Icon(MetrolistIcons.Rounded.Shuffle, contentDescription = null) },
+                                                trailingIcon = {
+                                                    if (PlayerState.shuffleEnabled && !PlayerState.smartShuffleEnabled) {
+                                                        Icon(MetrolistIcons.Default.Check, contentDescription = null)
+                                                    }
+                                                },
+                                                onClick = {
+                                                    shuffleMenuExpanded = false
+                                                    PlayerState.setShuffleMode(PlayerState.ShuffleSelection.SHUFFLE)
+                                                },
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(Res.string.smart_shuffle)) },
+                                                leadingIcon = { Icon(MetrolistIcons.Outlined.AutoAwesome, contentDescription = null) },
+                                                trailingIcon = {
+                                                    if (PlayerState.smartShuffleEnabled) {
+                                                        Icon(
+                                                            MetrolistIcons.Default.Check,
+                                                            contentDescription = null,
+                                                        )
+                                                    }
+                                                },
+                                                onClick = {
+                                                    shuffleMenuExpanded = false
+                                                    PlayerState.setShuffleMode(PlayerState.ShuffleSelection.SMART)
+                                                },
+                                            )
+                                        }
                                     }
 
                                     Spacer(Modifier.width(4.dp))

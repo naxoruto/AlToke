@@ -111,6 +111,14 @@
     <!-- Translators: Imperative action label for try again; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Imperative playback action shown on buttons and menus. -->
     <string name="shuffle">Shuffle</string>
+    <string name="playback_normal">Normal</string>
+    <string name="smart_shuffle">Smart shuffle</string>
+    <string name="smart_shuffle_recommendation">Smart shuffle recommendation</string>
+    <string name="smart_shuffle_frequency">Smart shuffle frequency</string>
+    <string name="smart_shuffle_frequency_desc">Recommendations arrive after this many songs. Automatic adapts the spacing to the queue length.</string>
+    <string name="smart_shuffle_frequency_automatic">Automatic</string>
+    <!-- Translators: %1$d is the number of songs between Smart shuffle recommendations. -->
+    <string name="smart_shuffle_frequency_every_songs">Every %1$d songs</string>
     <!-- Translators: Imperative action label for reset in the settings. -->
     <string name="reset">Reset</string>
     <!-- Translators: Content description of the icon button that restores a setting's default value. -->

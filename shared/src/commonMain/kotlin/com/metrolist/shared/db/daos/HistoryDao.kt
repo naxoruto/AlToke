@@ -31,6 +31,9 @@ import kotlinx.datetime.LocalDateTime
 
 @Dao
 interface HistoryDao {
+    @Query("SELECT DISTINCT songId FROM event WHERE timestamp >= :sinceMs")
+    suspend fun recentlyPlayedSongIds(sinceMs: Long): List<String>
+
     @Query("SELECT * FROM history_sync_record ORDER BY syncId")
     fun observeHistorySyncIdentities(): Flow<List<HistorySyncIdentity>>
 

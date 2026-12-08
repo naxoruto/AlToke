@@ -1117,8 +1117,11 @@ fun StandardBottomPlayer(
                             showMiniplayer = PlayerState.showMiniplayer,
                             onFullscreenClick = toggleWindowFullscreen,
                             isFullscreen = PlayerState.isFullscreen,
-                            onShuffleClick = if (!isListenTogetherGuest) ({ PlayerState.toggleShuffle() }) else null,
+                            onShuffleClick = PlayerState.shuffleSelectionAction(PlayerState.ShuffleSelection.SHUFFLE),
                             isShuffled = PlayerState.shuffleEnabled,
+                            onNormalClick = PlayerState.shuffleSelectionAction(PlayerState.ShuffleSelection.NORMAL),
+                            onSmartShuffleClick = PlayerState.shuffleSelectionAction(PlayerState.ShuffleSelection.SMART),
+                            isSmartShuffled = PlayerState.smartShuffleEnabled,
                             onRepeatClick = if (!isListenTogetherGuest) ({ PlayerState.cycleRepeatMode() }) else null,
                             repeatMode = PlayerState.repeatMode,
                             onVideoClick =

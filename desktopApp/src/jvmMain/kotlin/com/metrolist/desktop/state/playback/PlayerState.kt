@@ -79,6 +79,7 @@ import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.PlaybackSeekSource
+import com.metrolist.shared.playback.QUEUE_SOURCE_SMART_SHUFFLE
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.playback.VideoFrame
@@ -848,6 +849,11 @@ object PlayerState {
             UiState.playerPresentation.isFullscreen = value
         }
     var shuffleEnabled by Settings.shared::shuffleEnabled
+    var smartShuffleEnabled by Settings.shared::smartShuffleEnabled
+    private var smartShuffleJob: Job? = null
+    private val smartShuffleSeen = mutableSetOf<String>()
+    private val smartShuffleAttemptedSeeds = mutableSetOf<String>()
+    private val smartShuffleRetriedSeeds = mutableSetOf<String>()
     private var localRepeatMode by mutableStateOf(RepeatMode.OFF)
     var repeatMode: RepeatMode
         get() = localRepeatMode
@@ -1339,6 +1345,18 @@ object PlayerState {
     }
 
     init {
+        scope.launch {
+            var previousIndex = -1
+            queue.currentIndex.collect { index ->
+                // A wrap or a step back starts another pass, so seeds that already failed may be retried.
+                if (index < previousIndex) {
+                    smartShuffleAttemptedSeeds.clear()
+                    smartShuffleRetriedSeeds.clear()
+                }
+                previousIndex = index
+                if (smartShuffleEnabled) scheduleSmartShuffle()
+            }
+        }
         scope.launch { playbackUiVisible.collect(player::setProgressUiVisible) }
         scope.launch { playbackUiVisible.collect(DiscordRpcManager::setForeground) }
         scope.launch {
@@ -2383,9 +2401,24 @@ object PlayerState {
     private fun persistPlaybackState(flushPodcast: Boolean = true) {
         if (restoration.pending || controllerPlaybackProvisional) return
         if (flushPodcast) flushPodcastProgress()
+        val snapshot = queue.snapshots.value
+        val retainedIndices =
+            snapshot.displayedItems.indices.filter { index ->
+                index <= snapshot.currentIndex ||
+                    snapshot.displayedItems[index].queueSourceTitle != QUEUE_SOURCE_SMART_SHUFFLE
+            }
+        val retainedOriginalIndices = retainedIndices.map { snapshot.originalIndices[it] }.toSet()
+        val originalOrder = snapshot.originalItems.indices.filter { it in retainedOriginalIndices }
+        val newOriginalIndices = originalOrder.withIndex().associate { it.value to it.index }
+        val savedQueue =
+            snapshot.copy(
+                displayedItems = retainedIndices.map(snapshot.displayedItems::get),
+                originalItems = originalOrder.map(snapshot.originalItems::get),
+                originalIndices = retainedIndices.map { newOriginalIndices.getValue(snapshot.originalIndices[it]) },
+            )
         playbackStateWrites.submit(
             PlaybackStateWrite(
-                queue.snapshots.value,
+                savedQueue,
                 persistedPlaybackPositionMs(),
                 repeatMode,
                 finite = syncSession.finite,
@@ -2471,6 +2504,7 @@ object PlayerState {
         invalidatePersistedRestore()
         radio.syncQueue()
         if (persist) persistPlaybackState()
+        if (smartShuffleEnabled && smartShuffleJob?.isActive != true) scheduleSmartShuffle()
     }
 
     private fun invalidatePersistedRestore() {
@@ -2522,7 +2556,9 @@ object PlayerState {
         if (resetRecommendations) {
             radio.reset()
         }
-        val retainShuffle = shuffleModeEnabled ?: (Settings.shared.persistentShuffleAcrossQueues && shuffleEnabled)
+        val retainShuffle =
+            shuffleModeEnabled ?: (smartShuffleEnabled || (Settings.shared.persistentShuffleAcrossQueues && shuffleEnabled))
+        if (shuffleModeEnabled == false) smartShuffleEnabled = false
         syncSession.resetQueueMetadata()
         syncSession.setPersistedQueueFlags(
             finite = false,
@@ -2531,6 +2567,10 @@ object PlayerState {
             title = null,
         )
         queue.setQueue(filteredSongs, adjustedStartIndex, recommendationsSongsOnly = songsOnly)
+        smartShuffleJob?.cancel()
+        smartShuffleSeen.clear()
+        smartShuffleAttemptedSeeds.clear()
+        smartShuffleRetriedSeeds.clear()
         shuffleEnabled = retainShuffle
         if (retainShuffle) {
             queue.toggleShuffle(
@@ -2747,6 +2787,10 @@ object PlayerState {
     var miniplayerFocusMode by Settings.shared::miniplayerFocusMode
 
     fun toggleShuffle() {
+        if (smartShuffleEnabled) {
+            setShuffleMode(ShuffleSelection.NORMAL)
+            return
+        }
         if (!isListenTogetherGuest()) _explicitPlaybackGeneration.updateAndGet { it + 1 }
         if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = !shuffleEnabled))) return
         if (isListenTogetherGuest()) return
@@ -2754,6 +2798,140 @@ object PlayerState {
         shuffleEnabled = !shuffleEnabled
         queue.toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
         persistPlaybackState()
+    }
+
+    enum class ShuffleSelection { NORMAL, SHUFFLE, SMART }
+
+    fun setShuffleMode(selection: ShuffleSelection) {
+        if (isListenTogetherGuest() || deviceConnect.isFollowing) return
+        if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = selection != ShuffleSelection.NORMAL))) return
+        smartShuffleJob?.cancel()
+        if (smartShuffleEnabled) {
+            val currentIndex = queue.currentIndex.value
+            val pending =
+                queue.items.value.indices.filterTo(mutableSetOf()) {
+                    it > currentIndex && queue.items.value[it].queueSourceTitle == QUEUE_SOURCE_SMART_SHUFFLE
+                }
+            queue.removeAt(pending)
+        }
+        smartShuffleEnabled = selection == ShuffleSelection.SMART
+        if (smartShuffleEnabled) {
+            smartShuffleAttemptedSeeds.clear()
+            smartShuffleRetriedSeeds.clear()
+        }
+        val shouldShuffle = selection != ShuffleSelection.NORMAL
+        if (shuffleEnabled != shouldShuffle) {
+            shuffleEnabled = shouldShuffle
+            queue.toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
+        }
+        queueChanged()
+    }
+
+    fun shuffleSelectionAction(selection: ShuffleSelection): (() -> Unit)? {
+        if (isListenTogetherGuest() || deviceConnect.isFollowing) return null
+        return { setShuffleMode(selection) }
+    }
+
+    private fun scheduleSmartShuffle() {
+        smartShuffleJob?.cancel()
+        smartShuffleJob =
+            scope.launch {
+                val excluded = queue.items.value.mapTo(mutableSetOf()) { it.id }
+                excluded += smartShuffleSeen
+                excluded += SongLikeState.likedSongs.value.map { it.id }
+                val recentSongs =
+                    try {
+                        withContext(Dispatchers.IO) {
+                            database.dao().recentlyPlayedSongIds(System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000)
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Logger.e("PlayerState", "Could not load recent plays for smart shuffle", error)
+                        return@launch
+                    }
+                excluded += recentSongs
+                val originals = queue.items.value.count { it.queueSourceTitle != QUEUE_SOURCE_SMART_SHUFFLE }
+                val interval =
+                    Settings.shared.smartShuffleFrequency.interval
+                        ?: when {
+                            originals >= 60 -> 6
+                            originals >= 12 -> 4
+                            else -> 3
+                        }
+                var sinceSuggestion =
+                    queue.items.value
+                        .take(queue.currentIndex.value + 1)
+                        .takeLastWhile { it.queueSourceTitle != QUEUE_SOURCE_SMART_SHUFFLE }
+                        .size % interval
+                var inserted = 0
+                var attempts = 0
+                var index = queue.currentIndex.value + 1
+                var upcomingSuggestions =
+                    queue.items.value
+                        .drop(index)
+                        .count { it.queueSourceTitle == QUEUE_SOURCE_SMART_SHUFFLE }
+                while (smartShuffleEnabled && index < queue.items.value.size && attempts < 4 && upcomingSuggestions < 4) {
+                    val song = queue.items.value[index]
+                    if (song.queueSourceTitle == QUEUE_SOURCE_SMART_SHUFFLE) {
+                        sinceSuggestion = 0
+                        index++
+                        continue
+                    }
+                    sinceSuggestion++
+                    if (sinceSuggestion < interval) {
+                        index++
+                        continue
+                    }
+                    sinceSuggestion = 0
+                    val seed = song.id
+                    if (seed in smartShuffleAttemptedSeeds) {
+                        index++
+                        continue
+                    }
+                    attempts++
+                    val candidates =
+                        try {
+                            withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.startRadioQueue(seed).songs }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                    // Pick a random valid candidate rather than the first: a radio's opening entry is usually the seed artist.
+                    val suggestion =
+                        candidates
+                            .filter { !it.isUnavailable && !isSongBlocked(it) && !SongLikeState.isLiked(it.id) && it.id !in excluded }
+                            .randomOrNull()
+                    if (suggestion == null) {
+                        // A radio miss is usually transient, so allow one retry on a later pass before retiring the seed.
+                        if (seed in smartShuffleRetriedSeeds) {
+                            smartShuffleAttemptedSeeds += seed
+                            smartShuffleRetriedSeeds -= seed
+                        } else {
+                            smartShuffleRetriedSeeds += seed
+                        }
+                    } else {
+                        smartShuffleAttemptedSeeds += seed
+                        smartShuffleRetriedSeeds -= seed
+                    }
+                    if (suggestion != null && smartShuffleEnabled && queue.items.value
+                            .getOrNull(index)
+                            ?.id == seed &&
+                        queue.items.value.none { it.id == suggestion.id } && !SongLikeState.isLiked(suggestion.id)
+                    ) {
+                        val recommended = suggestion.copy(queueSourceTitle = QUEUE_SOURCE_SMART_SHUFFLE)
+                        queue.addToQueue(recommended, insertIndex = index + 1)
+                        excluded += suggestion.id
+                        smartShuffleSeen += suggestion.id
+                        inserted++
+                        upcomingSuggestions++
+                        index++
+                    }
+                    index++
+                }
+                if (inserted > 0) queueChanged()
+            }
     }
 
     fun cycleRepeatMode() {
