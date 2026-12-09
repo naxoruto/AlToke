@@ -6,7 +6,7 @@ Al Toke es un reproductor de YouTube Music con un toque chileno, basado en [Metr
 
 ## Novedades
 
-**Modo aleatorio inteligente (escritorio y Android).** Tres controles —Normal, Aleatorio y Aleatorio inteligente— en el reproductor, la pantalla completa, la barra de título y el menú. En el modo inteligente la cola intercala una canción que no tienes en «Me gusta», que no has escuchado en los últimos siete días y que no está ya en la cola; cada sugerencia sale al azar de la radio de YouTube Music de la canción anterior al hueco. La frecuencia se ajusta en Ajustes › Reproducción › Cola, y al salir del modo se retiran las sugerencias pendientes mientras la canción actual termina.
+**Modo aleatorio inteligente (escritorio y Android).** Dos controles —Aleatorio y Aleatorio inteligente— en el reproductor, la pantalla completa y la barra de la cola; en escritorio además la barra de título y el menú ofrecen los tres estados. Activar el modo inteligente enciende el aleatorio solo, y apagarlo desde cualquier sitio vuelve a reproducción normal. En el modo inteligente la cola intercala una canción que no tienes en «Me gusta», que no marcaste como «No me gusta», que no has escuchado en los últimos siete días y que no está ya en la cola; cada sugerencia sale al azar de la radio de YouTube Music de la canción anterior al hueco, y si la radio no trae nada utilizable se pide la página siguiente. La frecuencia se ajusta en Ajustes › Reproducción › Cola, el modo sobrevive al reinicio y al salir se retiran las sugerencias pendientes mientras la canción actual termina.
 
 iOS conserva por ahora el aleatorio normal.
 
