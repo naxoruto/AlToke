@@ -571,7 +571,11 @@ class PlayerViewModel(
 
         playerConnection.shuffleModeEnabled
             .onEach { isShuffleOn ->
-                _uiState.value = _uiState.value.copy(isShuffleOn = isShuffleOn)
+                _uiState.value =
+                    _uiState.value.copy(
+                        isShuffleOn = isShuffleOn,
+                        isSmartShuffleOn = isShuffleOn && _uiState.value.isSmartShuffleOn,
+                    )
             }.launchIn(viewModelScope)
 
         playerConnection.isVideoModeActive
@@ -1295,6 +1299,16 @@ class PlayerViewModel(
 
     fun toggleShuffle() {
         playerConnection.toggleShuffle()
+    }
+
+    fun setSmartShuffle(enabled: Boolean) {
+        playerConnection.setSmartShuffle(enabled)
+        _uiState.value = _uiState.value.copy(isSmartShuffleOn = enabled)
+    }
+
+    fun setNormalPlaybackMode() {
+        if (_uiState.value.isSmartShuffleOn) setSmartShuffle(false)
+        if (_uiState.value.isShuffleOn) playerConnection.toggleShuffle()
     }
 
     fun changeMusicVideoResolution(quality: MusicVideoQuality) {
@@ -2111,6 +2125,7 @@ class PlayerViewModel(
         val isLiked: Boolean = false,
         val repeatMode: Int = 0,
         val isShuffleOn: Boolean = false,
+        val isSmartShuffleOn: Boolean = false,
         val queueItems: List<QueueItemUiModel> = emptyList(),
         val playbackQueueSize: Int = queueItems.size,
         val hasQueueContinuation: Boolean = false,

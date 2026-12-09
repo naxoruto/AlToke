@@ -282,6 +282,9 @@ class PlayerConnection(
     private val _shuffleModeEnabled = MutableStateFlow(false)
     override val shuffleModeEnabled: StateFlow<Boolean> = _shuffleModeEnabled.asStateFlow()
 
+    private val _smartShuffleEnabled = MutableStateFlow(false)
+    val smartShuffleEnabled: StateFlow<Boolean> = _smartShuffleEnabled.asStateFlow()
+
     private val _repeatMode = MutableStateFlow(0)
     override val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
 
@@ -1405,6 +1408,14 @@ class PlayerConnection(
             } else {
                 !_shuffleModeEnabled.value
             }
+    }
+
+    override fun setSmartShuffle(enabled: Boolean) {
+        if (deferUntilConnected { setSmartShuffle(enabled) }) return
+        val service = musicService ?: return
+        service.player.setSmartShuffleEnabled(enabled)
+        _smartShuffleEnabled.value = enabled
+        _shuffleModeEnabled.value = service.player.isShuffleEnabled
     }
 
     override fun startSleepTimer(

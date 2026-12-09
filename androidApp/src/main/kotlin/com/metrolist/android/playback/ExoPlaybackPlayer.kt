@@ -1428,6 +1428,7 @@ class ExoPlaybackPlayer(
     override fun setSmartShuffleEnabled(enabled: Boolean) {
         smartShuffle.cancel()
         if (!enabled) queue.removeAt(smartShuffle.pendingIndices())
+        if (enabled && !queue.snapshots.value.isShuffled) toggleShuffle()
         smartShuffle.active = enabled
         if (enabled) smartShuffle.schedule()
     }

@@ -76,6 +76,9 @@ interface PlayerSession {
 
     fun toggleShuffle()
 
+    /** Turns Smart shuffle on or off; sessions without it ignore the call. */
+    fun setSmartShuffle(enabled: Boolean) = Unit
+
     fun startRadio(song: SongItem)
 
     fun selectQueueChip(chipId: String)

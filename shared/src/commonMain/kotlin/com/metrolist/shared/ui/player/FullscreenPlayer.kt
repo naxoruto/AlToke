@@ -107,6 +107,7 @@ import com.metrolist.shared.generated.resources.reset
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.playback.PlaybackCapabilities
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsInPipMode
@@ -617,6 +618,19 @@ private fun FullscreenControlsOverlay(
                                 isQueueActive = uiState.isQueueVisible,
                                 isShuffled = uiState.isShuffleOn,
                                 onShuffleClick = onToggleShuffle.takeIf { canControlPlayback },
+                                onNormalClick =
+                                    if (PlaybackCapabilities.supportsSmartShuffle && canControlPlayback) {
+                                        { viewModel.setNormalPlaybackMode() }
+                                    } else {
+                                        null
+                                    },
+                                onSmartShuffleClick =
+                                    if (PlaybackCapabilities.supportsSmartShuffle && canControlPlayback) {
+                                        { viewModel.setSmartShuffle(!uiState.isSmartShuffleOn) }
+                                    } else {
+                                        null
+                                    },
+                                isSmartShuffled = uiState.isSmartShuffleOn,
                                 onRepeatClick = onToggleRepeat.takeIf { canControlPlayback },
                                 repeatMode =
                                     when (uiState.repeatMode) {

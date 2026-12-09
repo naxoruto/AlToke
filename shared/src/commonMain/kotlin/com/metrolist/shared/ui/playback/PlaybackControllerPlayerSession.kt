@@ -193,6 +193,8 @@ class PlaybackControllerPlayerSession(
 
     override fun toggleShuffle() = controller.toggleShuffle()
 
+    override fun setSmartShuffle(enabled: Boolean) = controller.setSmartShuffle(enabled)
+
     override fun startRadio(song: SongItem) = controller.startRadio(song)
 
     override fun selectQueueChip(chipId: String) = controller.selectQueueChip(chipId)

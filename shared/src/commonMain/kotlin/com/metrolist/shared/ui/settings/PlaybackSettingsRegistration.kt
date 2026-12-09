@@ -329,7 +329,7 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 description = stringResource(Res.string.persistent_shuffle_desc),
                 checked = settings.persistentShuffleAcrossQueues,
             ) { settings.persistentShuffleAcrossQueues = it }
-            if (host.platform == SettingsPlatform.DESKTOP) {
+            if (host.platform != SettingsPlatform.IOS) {
                 val smartShuffleChoices =
                     listOf(
                         SettingsChoice(

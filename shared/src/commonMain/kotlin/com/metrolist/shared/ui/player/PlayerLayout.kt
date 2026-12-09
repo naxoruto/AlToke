@@ -141,6 +141,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.lyricsCuratorUrl
 import com.metrolist.shared.model.lyricsProviderUrl
 import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.playback.PlaybackCapabilities
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.repository.isLocalLyricsProvider
@@ -1087,6 +1088,19 @@ internal fun LandscapePlayerContent(
                                     null
                                 },
                             isShuffled = isShuffleOn,
+                            onNormalClick =
+                                if (PlaybackCapabilities.supportsSmartShuffle && !isListenTogetherGuest) {
+                                    { viewModel.setNormalPlaybackMode() }
+                                } else {
+                                    null
+                                },
+                            onSmartShuffleClick =
+                                if (PlaybackCapabilities.supportsSmartShuffle && !isListenTogetherGuest) {
+                                    { viewModel.setSmartShuffle(!uiState.isSmartShuffleOn) }
+                                } else {
+                                    null
+                                },
+                            isSmartShuffled = uiState.isSmartShuffleOn,
                             onRepeatClick =
                                 {
                                     hapticManager.perform(HapticEvent.PRESS)

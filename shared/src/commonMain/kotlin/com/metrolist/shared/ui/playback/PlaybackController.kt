@@ -203,6 +203,9 @@ interface PlaybackController {
 
     fun toggleShuffle() = Unit
 
+    /** Turns Smart shuffle on or off; platforms without it ignore the call. */
+    fun setSmartShuffle(enabled: Boolean) = Unit
+
     fun toggleRepeat() = Unit
 
     fun startSleepTimer(
