@@ -640,6 +640,19 @@ internal fun TabletPlayerContent(
                         onShowSleepTimer = onShowSleepTimer,
                         isShuffleOn = isShuffleOn,
                         onToggleShuffle = viewModel::toggleShuffle.takeUnless { playerType == PlayerType.CLASSIC },
+                        isSmartShuffleOn = uiState.isSmartShuffleOn,
+                        onSmartShuffleClick =
+                            if (PlaybackCapabilities.supportsSmartShuffle) {
+                                { viewModel.setSmartShuffle(!uiState.isSmartShuffleOn) }
+                            } else {
+                                null
+                            },
+                        onNormalClick =
+                            if (PlaybackCapabilities.supportsSmartShuffle) {
+                                { viewModel.setNormalPlaybackMode() }
+                            } else {
+                                null
+                            },
                         repeatMode = repeatMode,
                         onToggleRepeat = viewModel::toggleRepeat,
                         showQueueHandle = false,
