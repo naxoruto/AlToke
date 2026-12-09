@@ -168,7 +168,7 @@ class SmartShuffleScheduler(
                         queue.items.value.none { it.id == suggestion.id } && !providers.isExcluded(suggestion)
                     ) {
                         val recommended = suggestion.copy(queueSourceTitle = QUEUE_SOURCE_SMART_SHUFFLE)
-                        queue.addToQueue(recommended, insertIndex = index + 1)
+                        providers.insert(queue, recommended, index)
                         excluded += suggestion.id
                         seen += suggestion.id
                         inserted++

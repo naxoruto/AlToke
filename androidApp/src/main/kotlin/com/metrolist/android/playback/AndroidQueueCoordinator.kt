@@ -240,7 +240,7 @@ internal class AndroidQueueCoordinator(
         val queue = player.queueSnapshots.value
         if (queue.displayedItems.isEmpty()) return null
         val currentIndex = queue.currentIndex.coerceIn(queue.displayedItems.indices)
-        val persistedQueue = queue.copy(currentIndex = currentIndex)
+        val persistedQueue = player.trimSmartShuffleSnapshot(queue.copy(currentIndex = currentIndex))
         val radioSeedPending = radioSeedLockedSessionId == queueSessionId
 
         val remote = castState().takeIf { it.isConnected }?.forQueueEntry(player.queueState.value)

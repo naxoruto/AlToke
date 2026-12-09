@@ -53,6 +53,7 @@ import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
 import com.metrolist.innertubex.sabr.SabrVideoStream
 import com.metrolist.innertubex.sabr.findSabrProtocolException
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.deviceconnect.DeviceConnectControllerClock
 import com.metrolist.shared.equalizer.AudioSpectrumMeter
@@ -73,6 +74,8 @@ import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SeekableMediaSource
+import com.metrolist.shared.playback.SmartShuffleProviders
+import com.metrolist.shared.playback.SmartShuffleScheduler
 import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.playback.YouTubePlaybackReporter
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
@@ -84,9 +87,11 @@ import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
 import com.metrolist.shared.playback.playbackNormalizationGain
 import com.metrolist.shared.playback.playbackOutputGain
 import com.metrolist.shared.playback.songsShareAlbum
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkPlayer
@@ -125,6 +130,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.koin.core.context.GlobalContext
 import timber.log.Timber
 import java.io.IOException
 import java.util.WeakHashMap
@@ -381,6 +387,43 @@ class ExoPlaybackPlayer(
     private var playbackReporter =
         YouTubePlaybackReporter.create(scope, GlobalYouTubeRepository.instance).also(playbackReporters::add)
     private val queue = MusicQueue()
+    private val smartShuffle =
+        SmartShuffleScheduler(
+            scope = scope,
+            queue = queue,
+            providers =
+                SmartShuffleProviders(
+                    radio = { seed -> GlobalYouTubeRepository.instance.startRadioQueue(seed).songs },
+                    excludedSongIds = {
+                        SongLikeState.likedSongs.value.map { it.id } +
+                            GlobalContext
+                                .get()
+                                .get<MusicDatabase>()
+                                .dao()
+                                .recentlyPlayedSongIds(System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000)
+                    },
+                    isExcluded = { song ->
+                        song.isUnavailable || BlockedContent.isBlocked(song) || SongLikeState.isLiked(song.id)
+                    },
+                    insert = { target, song, afterIndex ->
+                        target.addToQueue(song, insertIndex = afterIndex + 1)
+                        cancelNextIfQueueTargetChanged()
+                        prepareEnqueuedCurrent(target) { queued, resume -> request(queued, resumePlayback = resume) }
+                    },
+                ),
+            onQueueChanged = {},
+        )
+
+    init {
+        scope.launch {
+            var previousIndex = -1
+            queue.currentIndex.collect { index ->
+                smartShuffle.onIndexChanged(previousIndex, index)
+                previousIndex = index
+            }
+        }
+    }
+
     private val playbackAudioAttributes =
         AudioAttributes
             .Builder()
@@ -1381,6 +1424,15 @@ class ExoPlaybackPlayer(
 
     override val isReady: Boolean
         get() = controllerClock?.playback?.ready ?: (exo.playbackState == Player.STATE_READY)
+
+    override fun setSmartShuffleEnabled(enabled: Boolean) {
+        smartShuffle.cancel()
+        if (!enabled) queue.removeAt(smartShuffle.pendingIndices())
+        smartShuffle.active = enabled
+        if (enabled) smartShuffle.schedule()
+    }
+
+    override fun trimSmartShuffleSnapshot(snapshot: MusicQueueSnapshot): MusicQueueSnapshot = smartShuffle.trimSnapshot(snapshot)
 
     override fun appendPlaylistSongs(songs: List<SongItem>) {
         queue.appendPage(songs)

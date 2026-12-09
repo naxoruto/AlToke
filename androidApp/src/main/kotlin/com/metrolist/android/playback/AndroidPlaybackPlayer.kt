@@ -206,6 +206,12 @@ interface AndroidPlaybackPlayer {
 
     fun restoreShuffleMode(enabled: Boolean)
 
+    /** Turns Smart shuffle recommendations on or off for the current queue. */
+    fun setSmartShuffleEnabled(enabled: Boolean) = Unit
+
+    /** Drops upcoming Smart shuffle suggestions before the queue is saved. */
+    fun trimSmartShuffleSnapshot(snapshot: MusicQueueSnapshot): MusicQueueSnapshot = snapshot
+
     fun setRepeatOne(enabled: Boolean)
 
     fun setPreferredDevice(device: Any?)
