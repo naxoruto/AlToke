@@ -208,7 +208,10 @@ interface AndroidPlaybackPlayer {
     fun restoreShuffleMode(enabled: Boolean)
 
     /** Applies a playback order: normal, plain shuffle or smart shuffle. */
-    fun setShuffleMode(mode: ShuffleMode) = Unit
+    fun setShuffleMode(
+        mode: ShuffleMode,
+        preserveHistory: Boolean = true,
+    ) = Unit
 
     /** Current playback order, when the player tracks it. */
     val shuffleMode: StateFlow<ShuffleMode>? get() = null

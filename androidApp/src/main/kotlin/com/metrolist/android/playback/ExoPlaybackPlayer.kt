@@ -144,6 +144,7 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val PREPARATION_TIMEOUT_MS = 15_000L
 private const val RELEASE_STATS_TIMEOUT_MS = 2_000L
 private const val MUSIC_VIDEO_TAG = "MusicVideo"
+private const val SMART_SHUFFLE_TAG = "SmartShuffle"
 private const val RESTART_CURRENT_ITEM_THRESHOLD_MS = 5_000L
 private const val SWITCH_READY_BUFFER_MS = 500L
 private const val SWITCH_RETARGET_THRESHOLD_MS = 100L
@@ -1399,6 +1400,12 @@ class ExoPlaybackPlayer(
     ) {
         cancelNextInternal()
         queue.setQueue(songs, startIndex, recommendationsSongsOnly)
+        if (smartShuffle.active) {
+            // A replaced queue starts a fresh recommendation session; Smart keeps shuffle engaged.
+            smartShuffle.resetSession()
+            if (!queue.shuffleEnabled.value) queue.toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
+            smartShuffle.schedule()
+        }
         if (preparePlayback) {
             request(queue.currentSong(), startPositionMs, resumePlayback = startPlaying)
         } else {
@@ -1419,6 +1426,10 @@ class ExoPlaybackPlayer(
         requestCounter++
         playbackTransitions.clear()
         queue.restore(snapshot)
+        if (smartShuffle.active) {
+            // A restored queue is a fresh context: forget remembered seeds and suggestions.
+            smartShuffle.resetSession()
+        }
         queueTrackChangePending = queueTrackChangePending || currentTrackChanged
     }
 
@@ -1435,10 +1446,13 @@ class ExoPlaybackPlayer(
     override val isReady: Boolean
         get() = controllerClock?.playback?.ready ?: (exo.playbackState == Player.STATE_READY)
 
-    override fun setShuffleMode(mode: ShuffleMode) {
+    override fun setShuffleMode(
+        mode: ShuffleMode,
+        preserveHistory: Boolean,
+    ) {
         val shuffled = mode != ShuffleMode.NORMAL
         if (queue.shuffleEnabled.value != shuffled) {
-            queue.toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
+            queue.toggleShuffle(preserveHistory, legacyShuffle = Settings.shared.useLegacyShuffle)
             cancelNextIfQueueTargetChanged()
         }
         if (mode != ShuffleMode.SMART && smartShuffle.active) {
@@ -1454,11 +1468,14 @@ class ExoPlaybackPlayer(
         if (mode == ShuffleMode.SMART && !smartShuffle.active) {
             smartShuffle.active = true
             smartShuffle.resetSession()
-            smartShuffle.schedule()
+            // The queue may still be empty during restore; queue replacement and the restored-mode
+            // entry re-engage scheduling once real songs exist.
+            if (queue.items.value.isNotEmpty()) smartShuffle.schedule()
         }
         _shuffleMode.value = mode
         Settings.shared.shuffleEnabled = shuffled
         Settings.shared.smartShuffleEnabled = mode == ShuffleMode.SMART
+        Timber.tag(SMART_SHUFFLE_TAG).i("Mode set to %s (queue size %d)", mode.name, queue.items.value.size)
     }
 
     override fun trimSmartShuffleSnapshot(snapshot: MusicQueueSnapshot): MusicQueueSnapshot = smartShuffle.trimSnapshot(snapshot)

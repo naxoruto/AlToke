@@ -501,7 +501,11 @@ internal class AndroidQueueCoordinator(
                 startPositionMs = startPositionMs,
                 recommendationsSongsOnly = songsOnly,
             )
-            if (shuffleEnabled) player.toggleShuffle(preserveHistory = shuffleModeEnabled != true)
+            // Engage plain shuffle only when the new queue is not shuffled yet; the setQueue hook already
+            // re-engaged shuffle for an active Smart session, and a blind toggle here would undo it.
+            if (shuffleEnabled && !player.isShuffleEnabled) {
+                player.setShuffleMode(ShuffleMode.SHUFFLE, preserveHistory = shuffleModeEnabled != true)
+            }
             _shuffleModeEnabled.value = player.isShuffleEnabled
         }
     }
@@ -644,7 +648,9 @@ internal class AndroidQueueCoordinator(
                 if (remote != null) {
                     val state = player.queueState.value
                     player.removeQueueItems(state.entries.indices.filterTo(mutableSetOf()) { it != state.currentIndex })
-                    if (!Settings.shared.persistentShuffleAcrossQueues && player.isShuffleEnabled) player.toggleShuffle()
+                    if (!Settings.shared.persistentShuffleAcrossQueues && player.isShuffleEnabled) {
+                        player.setShuffleMode(ShuffleMode.NORMAL)
+                    }
                     if (startPlaying && !remote.isPlaying) onRemotePlay()
                 } else {
                     val queue = MusicQueue().apply { setQueue(listOf(current)) }

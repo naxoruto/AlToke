@@ -42,6 +42,7 @@ import com.metrolist.shared.model.isLive
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackSeekSource
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -727,7 +728,9 @@ class MediaSessionPlayer(
         if (isPlaybackLockedProvider()) return
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = shuffleModeEnabled))) return
         if (musicPlayer.isShuffleEnabled == shuffleModeEnabled) return
-        musicPlayer.toggleShuffle()
+        // Turning shuffle off clears Smart shuffle; turning it on engages plain shuffle. Both funnel
+        // through the single mode entry point so queue, session state and preferences stay aligned.
+        musicPlayer.setShuffleMode(if (shuffleModeEnabled) ShuffleMode.SHUFFLE else ShuffleMode.NORMAL)
         this.shuffleModeEnabled.value = shuffleModeEnabled
     }
 

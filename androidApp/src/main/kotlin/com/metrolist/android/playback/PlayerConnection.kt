@@ -624,7 +624,17 @@ class PlayerConnection(
         player.addPlayerListener(readinessListener)
         wantsPlaybackMutableState.value = player.wantsPlayback
         _shuffleModeEnabled.value = player.isShuffleEnabled
+        _shuffleMode.value = player.shuffleMode?.value ?: ShuffleMode.NORMAL
         _repeatMode.value = service.repeatMode.value
+        player.shuffleMode?.let { modes ->
+            scope.launch {
+                // The player owns the mode; every surface (app, notification, session) mirrors it.
+                modes.collect { mode ->
+                    _shuffleMode.value = mode
+                    _shuffleModeEnabled.value = mode != ShuffleMode.NORMAL
+                }
+            }
+        }
         scope.launch {
             player.isPlaying.collect {
                 if (!_castState.value.isConnected) _isPlaying.value = it
@@ -1407,7 +1417,6 @@ class PlayerConnection(
         }
         val service = musicService ?: return
         service.player.setShuffleMode(mode)
-        service.media3Player?.shuffleModeEnabled = mode != ShuffleMode.NORMAL
         _shuffleMode.value = mode
         _shuffleModeEnabled.value = mode != ShuffleMode.NORMAL
     }
