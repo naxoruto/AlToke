@@ -11,6 +11,7 @@ import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SeekableMediaSource
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -206,8 +207,11 @@ interface AndroidPlaybackPlayer {
 
     fun restoreShuffleMode(enabled: Boolean)
 
-    /** Turns Smart shuffle recommendations on or off for the current queue. */
-    fun setSmartShuffleEnabled(enabled: Boolean) = Unit
+    /** Applies a playback order: normal, plain shuffle or smart shuffle. */
+    fun setShuffleMode(mode: ShuffleMode) = Unit
+
+    /** Current playback order, when the player tracks it. */
+    val shuffleMode: StateFlow<ShuffleMode>? get() = null
 
     /** Drops upcoming Smart shuffle suggestions before the queue is saved. */
     fun trimSmartShuffleSnapshot(snapshot: MusicQueueSnapshot): MusicQueueSnapshot = snapshot

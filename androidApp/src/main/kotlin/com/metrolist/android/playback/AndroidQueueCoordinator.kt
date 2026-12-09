@@ -27,6 +27,7 @@ import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.isAutoMixQueueSource
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.isRecommendedQueueSource
@@ -227,12 +228,22 @@ internal class AndroidQueueCoordinator(
 
     fun saveShuffleMode() {
         val queue = player.queueSnapshots.value
-        if (queue.displayedItems.isNotEmpty()) Settings.shared.shuffleEnabled = queue.isShuffled
+        if (queue.displayedItems.isNotEmpty()) {
+            Settings.shared.shuffleEnabled = queue.isShuffled
+            Settings.shared.smartShuffleEnabled = player.shuffleMode?.value == ShuffleMode.SMART
+        }
     }
 
     fun restoreShuffleMode() {
-        _shuffleModeEnabled.value =
-            restoredShuffleMode(Settings.shared.shuffleEnabled, Settings.shared.rememberShuffleAndRepeat)
+        val remember = Settings.shared.rememberShuffleAndRepeat
+        val mode =
+            when {
+                remember && Settings.shared.smartShuffleEnabled -> ShuffleMode.SMART
+                restoredShuffleMode(Settings.shared.shuffleEnabled, remember) -> ShuffleMode.SHUFFLE
+                else -> ShuffleMode.NORMAL
+            }
+        _shuffleModeEnabled.value = mode != ShuffleMode.NORMAL
+        player.setShuffleMode(mode)
     }
 
     fun buildPersistPlayerState(): PersistPlayerState? {

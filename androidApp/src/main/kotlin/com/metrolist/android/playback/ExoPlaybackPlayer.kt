@@ -74,6 +74,7 @@ import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SeekableMediaSource
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.SmartShuffleProviders
 import com.metrolist.shared.playback.SmartShuffleScheduler
 import com.metrolist.shared.playback.TokenlessStreamRenewal
@@ -765,6 +766,8 @@ class ExoPlaybackPlayer(
     override val onEOFPlaybackInstance: SharedFlow<Long> = onEOFPlaybackInstanceState
     override val streamFailure: SharedFlow<AndroidPlaybackRecoveryRequest> = streamFailureState
     override val shuffleEnabled: StateFlow<Boolean> = queue.shuffleEnabled
+    private val _shuffleMode = MutableStateFlow(ShuffleMode.NORMAL)
+    override val shuffleMode: StateFlow<ShuffleMode> = _shuffleMode.asStateFlow()
     override val currentPlaybackInstanceId: Long get() = currentInstance
     override val playbackCompletedAtEof: Boolean get() = currentInstance != 0L && lastEofInstance == currentInstance
     override val loadError: StateFlow<String?> = _loadError.asStateFlow()
@@ -1432,12 +1435,30 @@ class ExoPlaybackPlayer(
     override val isReady: Boolean
         get() = controllerClock?.playback?.ready ?: (exo.playbackState == Player.STATE_READY)
 
-    override fun setSmartShuffleEnabled(enabled: Boolean) {
-        smartShuffle.cancel()
-        if (!enabled) queue.removeAt(smartShuffle.pendingIndices())
-        if (enabled && !queue.snapshots.value.isShuffled) toggleShuffle()
-        smartShuffle.active = enabled
-        if (enabled) smartShuffle.schedule()
+    override fun setShuffleMode(mode: ShuffleMode) {
+        val shuffled = mode != ShuffleMode.NORMAL
+        if (queue.shuffleEnabled.value != shuffled) {
+            queue.toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
+            cancelNextIfQueueTargetChanged()
+        }
+        if (mode != ShuffleMode.SMART && smartShuffle.active) {
+            val pending = smartShuffle.pendingIndices()
+            smartShuffle.cancel()
+            smartShuffle.active = false
+            if (pending.isNotEmpty()) {
+                queue.removeAt(pending)
+                cancelNextIfQueueTargetChanged()
+                prepareEnqueuedCurrent(queue) { song, resume -> request(song, resumePlayback = resume) }
+            }
+        }
+        if (mode == ShuffleMode.SMART && !smartShuffle.active) {
+            smartShuffle.active = true
+            smartShuffle.resetSession()
+            smartShuffle.schedule()
+        }
+        _shuffleMode.value = mode
+        Settings.shared.shuffleEnabled = shuffled
+        Settings.shared.smartShuffleEnabled = mode == ShuffleMode.SMART
     }
 
     override fun trimSmartShuffleSnapshot(snapshot: MusicQueueSnapshot): MusicQueueSnapshot = smartShuffle.trimSnapshot(snapshot)

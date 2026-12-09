@@ -12,6 +12,7 @@ import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.MusicVideoQuality
 import kotlinx.coroutines.CoroutineScope
@@ -193,7 +194,7 @@ class PlaybackControllerPlayerSession(
 
     override fun toggleShuffle() = controller.toggleShuffle()
 
-    override fun setSmartShuffle(enabled: Boolean) = controller.setSmartShuffle(enabled)
+    override fun setShuffleMode(mode: ShuffleMode) = controller.setShuffleMode(mode)
 
     override fun startRadio(song: SongItem) = controller.startRadio(song)
 

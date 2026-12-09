@@ -52,6 +52,7 @@ import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.repository.LyricsProviderSearch
 import com.metrolist.shared.repository.LyricsRepository
@@ -571,12 +572,17 @@ class PlayerViewModel(
 
         playerConnection.shuffleModeEnabled
             .onEach { isShuffleOn ->
+                _uiState.value = _uiState.value.copy(isShuffleOn = isShuffleOn)
+            }.launchIn(viewModelScope)
+        playerConnection.shuffleMode
+            ?.onEach { mode ->
                 _uiState.value =
                     _uiState.value.copy(
-                        isShuffleOn = isShuffleOn,
-                        isSmartShuffleOn = isShuffleOn && _uiState.value.isSmartShuffleOn,
+                        shuffleMode = mode,
+                        isShuffleOn = mode != ShuffleMode.NORMAL,
+                        isSmartShuffleOn = mode == ShuffleMode.SMART,
                     )
-            }.launchIn(viewModelScope)
+            }?.launchIn(viewModelScope)
 
         playerConnection.isVideoModeActive
             .onEach { isActive ->
@@ -1302,13 +1308,15 @@ class PlayerViewModel(
     }
 
     fun setSmartShuffle(enabled: Boolean) {
-        playerConnection.setSmartShuffle(enabled)
-        _uiState.value = _uiState.value.copy(isSmartShuffleOn = enabled)
+        playerConnection.setShuffleMode(if (enabled) ShuffleMode.SMART else ShuffleMode.SHUFFLE)
+    }
+
+    fun toggleSmartShuffle() {
+        setSmartShuffle(_uiState.value.shuffleMode != ShuffleMode.SMART)
     }
 
     fun setNormalPlaybackMode() {
-        if (_uiState.value.isSmartShuffleOn) setSmartShuffle(false)
-        if (_uiState.value.isShuffleOn) playerConnection.toggleShuffle()
+        playerConnection.setShuffleMode(ShuffleMode.NORMAL)
     }
 
     fun changeMusicVideoResolution(quality: MusicVideoQuality) {
@@ -2126,6 +2134,7 @@ class PlayerViewModel(
         val repeatMode: Int = 0,
         val isShuffleOn: Boolean = false,
         val isSmartShuffleOn: Boolean = false,
+        val shuffleMode: ShuffleMode = ShuffleMode.NORMAL,
         val queueItems: List<QueueItemUiModel> = emptyList(),
         val playbackQueueSize: Int = queueItems.size,
         val hasQueueContinuation: Boolean = false,

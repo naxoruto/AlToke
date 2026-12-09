@@ -36,6 +36,7 @@ import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
@@ -282,8 +283,8 @@ class PlayerConnection(
     private val _shuffleModeEnabled = MutableStateFlow(false)
     override val shuffleModeEnabled: StateFlow<Boolean> = _shuffleModeEnabled.asStateFlow()
 
-    private val _smartShuffleEnabled = MutableStateFlow(false)
-    val smartShuffleEnabled: StateFlow<Boolean> = _smartShuffleEnabled.asStateFlow()
+    private val _shuffleMode = MutableStateFlow(ShuffleMode.NORMAL)
+    override val shuffleMode: StateFlow<ShuffleMode> = _shuffleMode.asStateFlow()
 
     private val _repeatMode = MutableStateFlow(0)
     override val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
@@ -1389,33 +1390,26 @@ class PlayerConnection(
     }
 
     override fun toggleShuffle() {
-        if (deferUntilConnected { toggleShuffle() }) return
+        val next = if (_shuffleMode.value == ShuffleMode.NORMAL) ShuffleMode.SHUFFLE else ShuffleMode.NORMAL
+        setShuffleMode(next)
+    }
+
+    override fun setShuffleMode(mode: ShuffleMode) {
+        if (deferUntilConnected { setShuffleMode(mode) }) return
         if (AndroidDeviceConnect.intercept(
                 DcPlaybackCommand(
                     DcPlaybackAction.SHUFFLE,
-                    enabled = !_shuffleModeEnabled.value,
+                    enabled = mode != ShuffleMode.NORMAL,
                 ),
             )
         ) {
             return
         }
-        val service = musicService
-        _shuffleModeEnabled.value =
-            if (service != null) {
-                val enabled = !service.player.isShuffleEnabled
-                service.media3Player?.shuffleModeEnabled = enabled
-                enabled
-            } else {
-                !_shuffleModeEnabled.value
-            }
-    }
-
-    override fun setSmartShuffle(enabled: Boolean) {
-        if (deferUntilConnected { setSmartShuffle(enabled) }) return
         val service = musicService ?: return
-        service.player.setSmartShuffleEnabled(enabled)
-        _smartShuffleEnabled.value = enabled
-        _shuffleModeEnabled.value = service.player.isShuffleEnabled
+        service.player.setShuffleMode(mode)
+        service.media3Player?.shuffleModeEnabled = mode != ShuffleMode.NORMAL
+        _shuffleMode.value = mode
+        _shuffleModeEnabled.value = mode != ShuffleMode.NORMAL
     }
 
     override fun startSleepTimer(
