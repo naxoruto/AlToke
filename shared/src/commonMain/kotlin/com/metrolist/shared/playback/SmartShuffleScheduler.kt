@@ -222,23 +222,29 @@ class SmartShuffleScheduler(
         state.cached = songs
         state.cachedAt = now
         var valid = songs.filter { isValid(it, excluded) }
-        if (valid.isEmpty() && page.next != null && state.attempts < MAX_SEED_ATTEMPTS) {
+        var next = page.next
+        var pages = 1
+        while (valid.isEmpty() && next != null && pages < MAX_PAGES_PER_SEED && state.attempts < MAX_SEED_ATTEMPTS) {
             state.attempts++
-            val next =
+            val pageNext = next
+            val more =
                 try {
-                    withContext(Dispatchers.IO) { page.next?.invoke() }
+                    withContext(Dispatchers.IO) { pageNext?.invoke() }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    Logger.w(TAG, "Radio page 2 failed for $seed (${error::class.simpleName})")
+                    Logger.w(TAG, "Radio page $pages failed for $seed (${error::class.simpleName})")
                     null
-                }
-            if (next != null) {
-                songs = songs + next.songs
-                state.cached = songs
-                state.nextPage = next.next
-                valid = songs.filter { isValid(it, excluded) }
-            }
+                } ?: break
+            pages++
+            songs = songs + more.songs
+            state.cached = songs
+            state.nextPage = more.next
+            next = more.next
+            valid = songs.filter { isValid(it, excluded) }
+        }
+        if (valid.isEmpty()) {
+            Logger.i(TAG, "Seed $seed produced no usable suggestion from $pages page(s), ${songs.size} songs")
         }
         return valid
     }
@@ -256,6 +262,7 @@ class SmartShuffleScheduler(
         const val MAX_UPCOMING = 4
         const val MAX_PER_QUEUE = 20
         const val MAX_SEED_ATTEMPTS = 3
+        const val MAX_PAGES_PER_SEED = 3
         const val MIN_INTERVAL = 2
         const val MAX_INTERVAL = 8
         const val CACHE_TTL_MS = 5L * 60L * 1000L

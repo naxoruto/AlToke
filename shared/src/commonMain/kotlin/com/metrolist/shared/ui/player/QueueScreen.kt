@@ -313,6 +313,7 @@ internal fun prepareQueueTracks(
             isSaved = item.isSaved,
             isDownloaded = item.id in downloadedSongIds,
             isSuggested = item.isSuggested,
+            isSmartRecommendation = item.isSmartRecommendation,
             canRemove = entryKey >= 0,
             queueIndex = index,
             entryKey = entryKey,
