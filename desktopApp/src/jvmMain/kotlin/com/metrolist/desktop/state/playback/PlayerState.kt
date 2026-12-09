@@ -81,6 +81,7 @@ import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QUEUE_SOURCE_SMART_SHUFFLE
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.SmartShuffleProviders
 import com.metrolist.shared.playback.SmartShuffleScheduler
 import com.metrolist.shared.playback.TokenlessStreamRenewal
@@ -2788,7 +2789,7 @@ object PlayerState {
 
     fun toggleShuffle() {
         if (smartShuffleEnabled) {
-            setShuffleMode(ShuffleSelection.NORMAL)
+            setShuffleMode(ShuffleMode.SHUFFLE)
             return
         }
         if (!isListenTogetherGuest()) _explicitPlaybackGeneration.updateAndGet { it + 1 }
@@ -2800,17 +2801,15 @@ object PlayerState {
         persistPlaybackState()
     }
 
-    enum class ShuffleSelection { NORMAL, SHUFFLE, SMART }
-
-    fun setShuffleMode(selection: ShuffleSelection) {
+    fun setShuffleMode(mode: ShuffleMode) {
         if (isListenTogetherGuest() || deviceConnect.isFollowing) return
-        if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = selection != ShuffleSelection.NORMAL))) return
+        if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = mode != ShuffleMode.NORMAL))) return
         smartShuffle.cancel()
         if (smartShuffleEnabled) queue.removeAt(smartShuffle.pendingIndices())
-        smartShuffleEnabled = selection == ShuffleSelection.SMART
+        smartShuffleEnabled = mode == ShuffleMode.SMART
         smartShuffle.active = smartShuffleEnabled
         if (smartShuffleEnabled) smartShuffle.resetSession()
-        val shouldShuffle = selection != ShuffleSelection.NORMAL
+        val shouldShuffle = mode != ShuffleMode.NORMAL
         if (shuffleEnabled != shouldShuffle) {
             shuffleEnabled = shouldShuffle
             queue.toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
@@ -2818,9 +2817,14 @@ object PlayerState {
         queueChanged()
     }
 
-    fun shuffleSelectionAction(selection: ShuffleSelection): (() -> Unit)? {
+    fun shuffleSelectionAction(selection: ShuffleMode): (() -> Unit)? {
         if (isListenTogetherGuest() || deviceConnect.isFollowing) return null
         return { setShuffleMode(selection) }
+    }
+
+    fun shuffleToggleAction(): (() -> Unit)? {
+        if (isListenTogetherGuest() || deviceConnect.isFollowing) return null
+        return { toggleShuffle() }
     }
 
     fun cycleRepeatMode() {
