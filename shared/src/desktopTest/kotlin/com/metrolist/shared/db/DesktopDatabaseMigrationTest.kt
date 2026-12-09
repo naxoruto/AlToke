@@ -33,18 +33,26 @@ class DesktopDatabaseMigrationTest {
             try {
                 createHistoricalLibrary(file.path, 73, JdbcSQLiteDriver())
                 val migrated = getDesktopDatabaseBuilder(file).build()
-                val syncId = try {
-                    val record = migrated.exportHistorySyncBatch().records.single()
-                    assertEquals("UNKNOWN", record.origin)
-                    assertEquals("song", record.song?.id)
-                    assertEquals(30_000L, record.playTimeMs)
-                    record.syncId
-                } finally {
-                    migrated.close()
-                }
+                val syncId =
+                    try {
+                        val record = migrated.exportHistorySyncBatch().records.single()
+                        assertEquals("UNKNOWN", record.origin)
+                        assertEquals("song", record.song?.id)
+                        assertEquals(30_000L, record.playTimeMs)
+                        record.syncId
+                    } finally {
+                        migrated.close()
+                    }
                 val reopened = getDesktopDatabaseBuilder(file).build()
                 try {
-                    assertEquals(syncId, reopened.exportHistorySyncBatch().records.single().syncId)
+                    assertEquals(
+                        syncId,
+                        reopened
+                            .exportHistorySyncBatch()
+                            .records
+                            .single()
+                            .syncId,
+                    )
                 } finally {
                     reopened.close()
                 }

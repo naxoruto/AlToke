@@ -563,6 +563,7 @@ class DesktopBackupRestoreManagerTest {
                     sql.execute("DROP TABLE personal_media_rating")
                     sql.execute("DROP TABLE personal_sync_record")
                     sql.execute("DROP TABLE personal_sync_identity")
+                    sql.execute("DROP TABLE history_sync_record")
                     sql.execute("PRAGMA user_version = 51")
                 }
             }
@@ -650,6 +651,7 @@ class DesktopBackupRestoreManagerTest {
                     sql.execute("DROP TABLE personal_media_rating")
                     sql.execute("DROP TABLE personal_sync_record")
                     sql.execute("DROP TABLE personal_sync_identity")
+                    sql.execute("DROP TABLE history_sync_record")
                     sql.execute("PRAGMA user_version = 50")
                 }
             }
