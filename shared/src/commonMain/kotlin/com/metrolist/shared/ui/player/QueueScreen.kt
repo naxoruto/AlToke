@@ -1812,6 +1812,7 @@ fun QueueScreen(
             uiState.queueChips,
             uiState.queueItems.size,
             uiState.isShuffleOn,
+            uiState.shuffleMode,
             uiState.repeatMode,
             uiState.isQueueLoading,
             selectedEntryKeys,

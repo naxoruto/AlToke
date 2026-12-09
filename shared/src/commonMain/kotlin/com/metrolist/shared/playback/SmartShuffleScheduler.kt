@@ -126,6 +126,11 @@ class SmartShuffleScheduler(
                     queue.items.value
                         .drop(index)
                         .count { it.queueSourceTitle == QUEUE_SOURCE_SMART_SHUFFLE }
+                Logger.i(
+                    TAG,
+                    "Pass start: size=${queue.items.value.size} index=${queue.currentIndex.value} " +
+                        "originals=$originals interval=$interval excluded=${excluded.size}",
+                )
                 while (
                     active &&
                     index < queue.items.value.size &&
@@ -172,10 +177,12 @@ class SmartShuffleScheduler(
                         seen += suggestion.id
                         inserted++
                         upcomingSuggestions++
+                        Logger.i(TAG, "Inserted ${suggestion.id} after index $index")
                         index++
                     }
                     index++
                 }
+                Logger.i(TAG, "Pass done: inserted=$inserted attempts=$attempts")
                 if (inserted > 0) {
                     insertedInQueue += inserted
                     onQueueChanged()
@@ -224,8 +231,8 @@ class SmartShuffleScheduler(
         var valid = songs.filter { isValid(it, excluded) }
         var next = page.next
         var pages = 1
-        while (valid.isEmpty() && next != null && pages < MAX_PAGES_PER_SEED && state.attempts < MAX_SEED_ATTEMPTS) {
-            state.attempts++
+        // Continuation pages do not consume the retry budget; only first-page fetches do.
+        while (valid.isEmpty() && next != null && pages < MAX_PAGES_PER_SEED) {
             val pageNext = next
             val more =
                 try {
@@ -244,7 +251,13 @@ class SmartShuffleScheduler(
             valid = songs.filter { isValid(it, excluded) }
         }
         if (valid.isEmpty()) {
-            Logger.i(TAG, "Seed $seed produced no usable suggestion from $pages page(s), ${songs.size} songs")
+            Logger.i(
+                TAG,
+                "Seed $seed: no usable candidate from $pages page(s), ${songs.size} songs, " +
+                    rejectionBreakdown(songs, excluded),
+            )
+        } else {
+            Logger.i(TAG, "Seed $seed: ${valid.size} candidate(s) from $pages page(s), ${songs.size} songs")
         }
         return valid
     }
@@ -253,6 +266,23 @@ class SmartShuffleScheduler(
         song: SongItem,
         excluded: Set<String>,
     ): Boolean = !song.isUnavailable && !providers.isExcluded(song) && song.id !in excluded
+
+    private fun rejectionBreakdown(
+        songs: List<SongItem>,
+        excluded: Set<String>,
+    ): String {
+        var unavailable = 0
+        var blockedOrRated = 0
+        var duplicate = 0
+        for (song in songs) {
+            when {
+                song.isUnavailable -> unavailable++
+                providers.isExcluded(song) -> blockedOrRated++
+                song.id in excluded -> duplicate++
+            }
+        }
+        return "rejected: unavailable=$unavailable blockedOrRated=$blockedOrRated duplicate=$duplicate"
+    }
 
     private fun currentTime(): Long = System.currentTimeMillis()
 
