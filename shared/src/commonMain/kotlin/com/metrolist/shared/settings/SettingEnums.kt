@@ -20,17 +20,6 @@ enum class ResumeOnOpenMode {
     ASK,
 }
 
-/** Cadence of Smart shuffle recommendations; a null interval keeps the queue-length based default. */
-enum class SmartShuffleFrequency(
-    val interval: Int?,
-) {
-    ADAPTIVE(null),
-    EVERY_2(2),
-    EVERY_3(3),
-    EVERY_4(4),
-    EVERY_6(6),
-}
-
 enum class KeepScreenOnMode {
     NEVER,
     PLAYER,

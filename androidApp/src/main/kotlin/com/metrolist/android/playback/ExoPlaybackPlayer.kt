@@ -86,6 +86,7 @@ import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
 import com.metrolist.shared.playback.playbackNormalizationGain
 import com.metrolist.shared.playback.playbackOutputGain
+import com.metrolist.shared.playback.smartShuffleRadio
 import com.metrolist.shared.playback.songsShareAlbum
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -393,7 +394,10 @@ class ExoPlaybackPlayer(
             queue = queue,
             providers =
                 SmartShuffleProviders(
-                    radio = { seed -> GlobalYouTubeRepository.instance.startRadioQueue(seed).songs },
+                    radio = { seed ->
+                        val repository = GlobalYouTubeRepository.instance
+                        smartShuffleRadio(repository.startRadioQueue(seed)) { repository.continueRadioQueue(it) }
+                    },
                     excludedSongIds = {
                         SongLikeState.likedSongs.value.map { it.id } +
                             GlobalContext
@@ -403,7 +407,10 @@ class ExoPlaybackPlayer(
                                 .recentlyPlayedSongIds(System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000)
                     },
                     isExcluded = { song ->
-                        song.isUnavailable || BlockedContent.isBlocked(song) || SongLikeState.isLiked(song.id)
+                        song.isUnavailable ||
+                            BlockedContent.isBlocked(song) ||
+                            SongLikeState.isLiked(song.id) ||
+                            SongLikeState.isDisliked(song.id)
                     },
                     insert = { target, song, afterIndex ->
                         target.addToQueue(song, insertIndex = afterIndex + 1)

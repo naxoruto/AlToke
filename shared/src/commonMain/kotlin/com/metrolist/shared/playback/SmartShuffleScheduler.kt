@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.playback
 
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
@@ -18,8 +19,12 @@ import kotlinx.coroutines.withContext
  * Interleaves YouTube Music radio recommendations into a queue.
  *
  * Suggestions arrive after a configurable number of original songs, skip anything already queued,
- * liked, played in the last seven days or suggested in this session, and are tagged with
+ * liked, disliked, played in the last seven days or suggested in this session, and are tagged with
  * [QUEUE_SOURCE_SMART_SHUFFLE] so they can be removed when the mode is left.
+ *
+ * Radio pages are cached per seed while the queue lives, so re-entering the mode or rewinding the
+ * queue does not hit the network again, and a failing seed is retried after [RETRY_DELAY_MS]
+ * instead of being dropped for the whole session.
  */
 class SmartShuffleScheduler(
     private val scope: CoroutineScope,
@@ -27,10 +32,18 @@ class SmartShuffleScheduler(
     private val providers: SmartShuffleProviders,
     private val onQueueChanged: () -> Unit,
 ) {
+    private class SeedState {
+        var attempts: Int = 0
+        var lastFetchAt: Long = 0L
+        var cached: List<SongItem>? = null
+        var cachedAt: Long = 0L
+        var nextPage: (suspend () -> SmartShuffleRadio?)? = null
+    }
+
     private var job: Job? = null
     private val seen = mutableSetOf<String>()
-    private val attemptedSeeds = mutableSetOf<String>()
-    private val retriedSeeds = mutableSetOf<String>()
+    private val seeds = mutableMapOf<String, SeedState>()
+    private var insertedInQueue = 0
 
     /** Whether recommendations should be scheduled for this queue. */
     var active: Boolean = false
@@ -42,15 +55,16 @@ class SmartShuffleScheduler(
         previousIndex: Int,
         index: Int,
     ) {
-        // A wrap or a step back starts another pass, so seeds that already failed may be retried.
-        if (index < previousIndex) resetSeedTracking()
+        // A wrap or a step back starts another pass, so cached seeds can be reused.
+        if (index < previousIndex) seeds.clear()
         if (active) schedule()
     }
 
     /** Clears everything remembered about this queue, including suggestions already used. */
     fun resetSession() {
         seen.clear()
-        resetSeedTracking()
+        seeds.clear()
+        insertedInQueue = 0
     }
 
     fun cancel() {
@@ -99,13 +113,7 @@ class SmartShuffleScheduler(
                     }
                 excluded += externalExclusions
                 val originals = queue.items.value.count { it.queueSourceTitle != QUEUE_SOURCE_SMART_SHUFFLE }
-                val interval =
-                    Settings.shared.smartShuffleFrequency.interval
-                        ?: when {
-                            originals >= 60 -> 6
-                            originals >= 12 -> 4
-                            else -> 3
-                        }
+                val interval = resolveInterval(originals)
                 var sinceSuggestion =
                     queue.items.value
                         .take(queue.currentIndex.value + 1)
@@ -118,7 +126,13 @@ class SmartShuffleScheduler(
                     queue.items.value
                         .drop(index)
                         .count { it.queueSourceTitle == QUEUE_SOURCE_SMART_SHUFFLE }
-                while (active && index < queue.items.value.size && attempts < 4 && upcomingSuggestions < 4) {
+                while (
+                    active &&
+                    index < queue.items.value.size &&
+                    attempts < MAX_ATTEMPTS_PER_PASS &&
+                    upcomingSuggestions < MAX_UPCOMING &&
+                    insertedInQueue + inserted < MAX_PER_QUEUE
+                ) {
                     val song = queue.items.value[index]
                     if (song.queueSourceTitle == QUEUE_SOURCE_SMART_SHUFFLE) {
                         sinceSuggestion = 0
@@ -132,43 +146,28 @@ class SmartShuffleScheduler(
                     }
                     sinceSuggestion = 0
                     val seed = song.id
-                    if (seed in attemptedSeeds) {
+                    val state = seeds.getOrPut(seed) { SeedState() }
+                    if (!state.canFetch()) {
                         index++
                         continue
                     }
                     attempts++
-                    val candidates =
-                        try {
-                            withContext(Dispatchers.IO) { providers.radio(seed) }
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            emptyList()
-                        }
-                    // Pick a random valid candidate rather than the first: a radio's opening entry is usually the seed artist.
-                    val suggestion =
-                        candidates
-                            .filter { !it.isUnavailable && !providers.isExcluded(it) && it.id !in excluded }
-                            .randomOrNull()
-                    if (suggestion == null) {
-                        // A radio miss is usually transient, so allow one retry on a later pass before retiring the seed.
-                        if (seed in retriedSeeds) {
-                            attemptedSeeds += seed
-                            retriedSeeds -= seed
-                        } else {
-                            retriedSeeds += seed
-                        }
-                    } else {
-                        attemptedSeeds += seed
-                        retriedSeeds -= seed
-                    }
-                    if (suggestion != null && active && queue.items.value
+                    val suggestion = fetchCandidates(seed, state, excluded).randomOrNull()
+                    val queuedSeed =
+                        queue.items.value
                             .getOrNull(index)
-                            ?.id == seed &&
-                        queue.items.value.none { it.id == suggestion.id } && !providers.isExcluded(suggestion)
+                            ?.id
+                    if (suggestion != null &&
+                        active &&
+                        queuedSeed == seed &&
+                        queue.items.value.none { it.id == suggestion.id } &&
+                        !providers.isExcluded(suggestion)
                     ) {
-                        val recommended = suggestion.copy(queueSourceTitle = QUEUE_SOURCE_SMART_SHUFFLE)
-                        providers.insert(queue, recommended, index)
+                        providers.insert(
+                            queue,
+                            suggestion.copy(queueSourceTitle = QUEUE_SOURCE_SMART_SHUFFLE),
+                            index,
+                        )
                         excluded += suggestion.id
                         seen += suggestion.id
                         inserted++
@@ -177,16 +176,89 @@ class SmartShuffleScheduler(
                     }
                     index++
                 }
-                if (inserted > 0) onQueueChanged()
+                if (inserted > 0) {
+                    insertedInQueue += inserted
+                    onQueueChanged()
+                }
             }
     }
 
-    private fun resetSeedTracking() {
-        attemptedSeeds.clear()
-        retriedSeeds.clear()
+    private fun resolveInterval(originals: Int): Int =
+        if (Settings.shared.smartShuffleAutomatic) {
+            when {
+                originals >= 60 -> 6
+                originals >= 12 -> 4
+                else -> 3
+            }
+        } else {
+            Settings.shared.smartShuffleInterval.coerceIn(MIN_INTERVAL, MAX_INTERVAL)
+        }
+
+    private fun SeedState.canFetch(): Boolean = attempts < MAX_SEED_ATTEMPTS && currentTime() - lastFetchAt >= RETRY_DELAY_MS
+
+    private suspend fun fetchCandidates(
+        seed: String,
+        state: SeedState,
+        excluded: Set<String>,
+    ): List<SongItem> {
+        val now = currentTime()
+        val cached = state.cached
+        if (cached != null && now - state.cachedAt < CACHE_TTL_MS) {
+            return cached.filter { isValid(it, excluded) }
+        }
+        state.attempts++
+        state.lastFetchAt = now
+        val page =
+            try {
+                withContext(Dispatchers.IO) { providers.radio(seed) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Logger.w(TAG, "Radio failed for $seed (${error::class.simpleName})")
+                null
+            } ?: return emptyList()
+        state.nextPage = page.next
+        var songs = page.songs
+        state.cached = songs
+        state.cachedAt = now
+        var valid = songs.filter { isValid(it, excluded) }
+        if (valid.isEmpty() && page.next != null && state.attempts < MAX_SEED_ATTEMPTS) {
+            state.attempts++
+            val next =
+                try {
+                    withContext(Dispatchers.IO) { page.next?.invoke() }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Logger.w(TAG, "Radio page 2 failed for $seed (${error::class.simpleName})")
+                    null
+                }
+            if (next != null) {
+                songs = songs + next.songs
+                state.cached = songs
+                state.nextPage = next.next
+                valid = songs.filter { isValid(it, excluded) }
+            }
+        }
+        return valid
     }
+
+    private fun isValid(
+        song: SongItem,
+        excluded: Set<String>,
+    ): Boolean = !song.isUnavailable && !providers.isExcluded(song) && song.id !in excluded
+
+    private fun currentTime(): Long = System.currentTimeMillis()
 
     private companion object {
         const val TAG = "SmartShuffle"
+        const val MAX_ATTEMPTS_PER_PASS = 4
+        const val MAX_UPCOMING = 4
+        const val MAX_PER_QUEUE = 20
+        const val MAX_SEED_ATTEMPTS = 3
+        const val MIN_INTERVAL = 2
+        const val MAX_INTERVAL = 8
+        const val CACHE_TTL_MS = 5L * 60L * 1000L
+        const val RETRY_DELAY_MS = 30L * 1000L
     }
 }

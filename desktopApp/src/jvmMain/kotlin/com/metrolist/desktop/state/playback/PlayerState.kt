@@ -95,6 +95,7 @@ import com.metrolist.shared.playback.observePlaybackCheckpoints
 import com.metrolist.shared.playback.playbackCrossfadeDurationMs
 import com.metrolist.shared.playback.shouldPlayAfterSongChange
 import com.metrolist.shared.playback.shouldSkipAfterPlaybackFailure
+import com.metrolist.shared.playback.smartShuffleRadio
 import com.metrolist.shared.playback.songsShareAlbum
 import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
 import com.metrolist.shared.scrobble.ScrobbleManager
@@ -858,12 +859,17 @@ object PlayerState {
             queue = queue,
             providers =
                 SmartShuffleProviders(
-                    radio = { seed -> GlobalYouTubeRepository.instance.startRadioQueue(seed).songs },
+                    radio = { seed ->
+                        val repository = GlobalYouTubeRepository.instance
+                        smartShuffleRadio(repository.startRadioQueue(seed)) { repository.continueRadioQueue(it) }
+                    },
                     excludedSongIds = {
                         SongLikeState.likedSongs.value.map { it.id } +
                             database.dao().recentlyPlayedSongIds(System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000)
                     },
-                    isExcluded = { song -> isSongBlocked(song) || SongLikeState.isLiked(song.id) },
+                    isExcluded = { song ->
+                        isSongBlocked(song) || SongLikeState.isLiked(song.id) || SongLikeState.isDisliked(song.id)
+                    },
                 ),
             onQueueChanged = { queueChanged() },
         ).also { it.active = smartShuffleEnabled }
