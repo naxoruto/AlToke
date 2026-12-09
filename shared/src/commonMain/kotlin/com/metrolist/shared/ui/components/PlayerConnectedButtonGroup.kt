@@ -65,7 +65,6 @@ fun PlayerConnectedButtonGroup(
     isFullscreen: Boolean = false,
     onShuffleClick: (() -> Unit)? = null,
     isShuffled: Boolean = false,
-    onNormalClick: (() -> Unit)? = null,
     onSmartShuffleClick: (() -> Unit)? = null,
     isSmartShuffled: Boolean = false,
     onRepeatClick: (() -> Unit)? = null,
@@ -104,14 +103,6 @@ fun PlayerConnectedButtonGroup(
                     onClick = it,
                     checked = isSleepTimerActive,
                     text = sleepTimerDisplay,
-                )
-            },
-            onNormalClick?.let {
-                PlayerControlAction(
-                    icon = MetrolistIcons.Default.MusicNote,
-                    contentDescription = stringResource(Res.string.playback_normal),
-                    onClick = it,
-                    checked = !isShuffled,
                 )
             },
             onShuffleClick?.let {

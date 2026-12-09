@@ -647,12 +647,6 @@ internal fun TabletPlayerContent(
                             } else {
                                 null
                             },
-                        onNormalClick =
-                            if (PlaybackCapabilities.supportsSmartShuffle) {
-                                { viewModel.setNormalPlaybackMode() }
-                            } else {
-                                null
-                            },
                         repeatMode = repeatMode,
                         onToggleRepeat = viewModel::toggleRepeat,
                         showQueueHandle = false,
@@ -1101,12 +1095,6 @@ internal fun LandscapePlayerContent(
                                     null
                                 },
                             isShuffled = isShuffleOn,
-                            onNormalClick =
-                                if (PlaybackCapabilities.supportsSmartShuffle && !isListenTogetherGuest) {
-                                    { viewModel.setNormalPlaybackMode() }
-                                } else {
-                                    null
-                                },
                             onSmartShuffleClick =
                                 if (PlaybackCapabilities.supportsSmartShuffle && !isListenTogetherGuest) {
                                     { viewModel.setSmartShuffle(!uiState.isSmartShuffleOn) }

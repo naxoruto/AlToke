@@ -618,12 +618,6 @@ private fun FullscreenControlsOverlay(
                                 isQueueActive = uiState.isQueueVisible,
                                 isShuffled = uiState.isShuffleOn,
                                 onShuffleClick = onToggleShuffle.takeIf { canControlPlayback },
-                                onNormalClick =
-                                    if (PlaybackCapabilities.supportsSmartShuffle && canControlPlayback) {
-                                        { viewModel.setNormalPlaybackMode() }
-                                    } else {
-                                        null
-                                    },
                                 onSmartShuffleClick =
                                     if (PlaybackCapabilities.supportsSmartShuffle && canControlPlayback) {
                                         { viewModel.setSmartShuffle(!uiState.isSmartShuffleOn) }

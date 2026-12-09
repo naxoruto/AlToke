@@ -1315,10 +1315,6 @@ class PlayerViewModel(
         setSmartShuffle(_uiState.value.shuffleMode != ShuffleMode.SMART)
     }
 
-    fun setNormalPlaybackMode() {
-        playerConnection.setShuffleMode(ShuffleMode.NORMAL)
-    }
-
     fun changeMusicVideoResolution(quality: MusicVideoQuality) {
         playerConnection.changeMusicVideoResolution(quality)
     }

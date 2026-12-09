@@ -2988,12 +2988,6 @@ fun PlayerScreen(
                                                     } else {
                                                         null
                                                     },
-                                                onNormalClick =
-                                                    if (PlaybackCapabilities.supportsSmartShuffle) {
-                                                        { viewModel.setNormalPlaybackMode() }
-                                                    } else {
-                                                        null
-                                                    },
                                                 repeatMode = repeatMode,
                                                 onToggleRepeat = viewModel::toggleRepeat,
                                                 navigationBarBottomPadding = navigationBarBottomPadding,
