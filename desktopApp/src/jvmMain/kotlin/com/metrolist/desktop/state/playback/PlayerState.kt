@@ -2559,9 +2559,10 @@ object PlayerState {
         if (resetRecommendations) {
             radio.reset()
         }
-        val retainShuffle =
-            shuffleModeEnabled ?: (smartShuffleEnabled || (Settings.shared.persistentShuffleAcrossQueues && shuffleEnabled))
-        if (shuffleModeEnabled == false) smartShuffleEnabled = false
+        // A queue restart from list playback never carries Smart over: it only turns on from its
+        // own control, and a restart that asks for shuffle asks for plain shuffle alone.
+        smartShuffleEnabled = false
+        val retainShuffle = shuffleModeEnabled ?: (Settings.shared.persistentShuffleAcrossQueues && shuffleEnabled)
         syncSession.resetQueueMetadata()
         syncSession.setPersistedQueueFlags(
             finite = false,

@@ -1401,10 +1401,13 @@ class ExoPlaybackPlayer(
         cancelNextInternal()
         queue.setQueue(songs, startIndex, recommendationsSongsOnly)
         if (smartShuffle.active) {
-            // A replaced queue starts a fresh recommendation session; Smart keeps shuffle engaged.
+            // A queue restart never carries Smart over: it only turns on from its own control, and a
+            // restart that asks for shuffle asks for plain shuffle alone.
+            smartShuffle.cancel()
+            smartShuffle.active = false
             smartShuffle.resetSession()
-            if (!queue.shuffleEnabled.value) queue.toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
-            smartShuffle.schedule()
+            _shuffleMode.value = ShuffleMode.NORMAL
+            Settings.shared.smartShuffleEnabled = false
         }
         if (preparePlayback) {
             request(queue.currentSong(), startPositionMs, resumePlayback = startPlaying)
@@ -1427,8 +1430,13 @@ class ExoPlaybackPlayer(
         playbackTransitions.clear()
         queue.restore(snapshot)
         if (smartShuffle.active) {
-            // A restored queue is a fresh context: forget remembered seeds and suggestions.
+            // Restored queues are startup restores, radio restarts or Device Connect mirrors; a local
+            // Smart session never survives them. Startup re-engages via restoreShuffleMode afterward.
+            smartShuffle.cancel()
+            smartShuffle.active = false
             smartShuffle.resetSession()
+            _shuffleMode.value = ShuffleMode.NORMAL
+            Settings.shared.smartShuffleEnabled = false
         }
         queueTrackChangePending = queueTrackChangePending || currentTrackChanged
     }
