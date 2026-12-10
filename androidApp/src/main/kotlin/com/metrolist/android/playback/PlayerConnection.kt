@@ -39,6 +39,7 @@ import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
+import com.metrolist.shared.playback.isRadioSuggestionQueueSource
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.playback.shouldPlayAfterSongChange
@@ -1354,7 +1355,7 @@ class PlayerConnection(
                 isSuggested =
                     state.entries[index]
                         .song.queueSourceTitle
-                        .isRecommendedQueueSource(),
+                        .isRadioSuggestionQueueSource(),
             )
         val expectedQueue = player.queueSnapshot()
         if (AndroidDeviceConnect.intercept(

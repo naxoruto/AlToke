@@ -54,6 +54,7 @@ import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QUEUE_SOURCE_SMART_SHUFFLE
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.ShuffleMode
+import com.metrolist.shared.playback.isRadioSuggestionQueueSource
 import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.repository.LyricsProviderSearch
 import com.metrolist.shared.repository.LyricsRepository
@@ -444,7 +445,7 @@ class PlayerViewModel(
                             Triple(
                                 entries.map { it.key },
                                 entries.map { it.song.toQueueItemUiModel(isSuggested = false) },
-                                entries.map { it.song.queueSourceTitle.isRecommendedQueueSource() },
+                                entries.map { it.song.queueSourceTitle.isRadioSuggestionQueueSource() },
                             )
                     }
                 }.flowOn(Dispatchers.Default)
