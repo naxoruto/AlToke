@@ -53,6 +53,7 @@ import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
 import com.metrolist.innertubex.sabr.SabrVideoStream
 import com.metrolist.innertubex.sabr.findSabrProtocolException
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.deviceconnect.DeviceConnectControllerClock
 import com.metrolist.shared.equalizer.AudioSpectrumMeter
@@ -73,6 +74,9 @@ import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SeekableMediaSource
+import com.metrolist.shared.playback.ShuffleMode
+import com.metrolist.shared.playback.SmartShuffleProviders
+import com.metrolist.shared.playback.SmartShuffleScheduler
 import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.playback.YouTubePlaybackReporter
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
@@ -83,10 +87,13 @@ import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
 import com.metrolist.shared.playback.playbackNormalizationGain
 import com.metrolist.shared.playback.playbackOutputGain
+import com.metrolist.shared.playback.smartShuffleRadio
 import com.metrolist.shared.playback.songsShareAlbum
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkPlayer
@@ -125,6 +132,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.koin.core.context.GlobalContext
 import timber.log.Timber
 import java.io.IOException
 import java.util.WeakHashMap
@@ -136,6 +144,7 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val PREPARATION_TIMEOUT_MS = 15_000L
 private const val RELEASE_STATS_TIMEOUT_MS = 2_000L
 private const val MUSIC_VIDEO_TAG = "MusicVideo"
+private const val SMART_SHUFFLE_TAG = "SmartShuffle"
 private const val RESTART_CURRENT_ITEM_THRESHOLD_MS = 5_000L
 private const val SWITCH_READY_BUFFER_MS = 500L
 private const val SWITCH_RETARGET_THRESHOLD_MS = 100L
@@ -381,6 +390,49 @@ class ExoPlaybackPlayer(
     private var playbackReporter =
         YouTubePlaybackReporter.create(scope, GlobalYouTubeRepository.instance).also(playbackReporters::add)
     private val queue = MusicQueue()
+    private val smartShuffle =
+        SmartShuffleScheduler(
+            scope = scope,
+            queue = queue,
+            providers =
+                SmartShuffleProviders(
+                    radio = { seed ->
+                        val repository = GlobalYouTubeRepository.instance
+                        smartShuffleRadio(repository.startRadioQueue(seed)) { repository.continueRadioQueue(it) }
+                    },
+                    excludedSongIds = {
+                        SongLikeState.likedSongs.value.map { it.id } +
+                            GlobalContext
+                                .get()
+                                .get<MusicDatabase>()
+                                .dao()
+                                .recentlyPlayedSongIds(System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000)
+                    },
+                    isExcluded = { song ->
+                        song.isUnavailable ||
+                            BlockedContent.isBlocked(song) ||
+                            SongLikeState.isLiked(song.id) ||
+                            SongLikeState.isDisliked(song.id)
+                    },
+                    insert = { target, song, afterIndex ->
+                        target.addToQueue(song, insertIndex = afterIndex + 1)
+                        cancelNextIfQueueTargetChanged()
+                        prepareEnqueuedCurrent(target) { queued, resume -> request(queued, resumePlayback = resume) }
+                    },
+                ),
+            onQueueChanged = {},
+        )
+
+    init {
+        scope.launch {
+            var previousIndex = -1
+            queue.currentIndex.collect { index ->
+                smartShuffle.onIndexChanged(previousIndex, index)
+                previousIndex = index
+            }
+        }
+    }
+
     private val playbackAudioAttributes =
         AudioAttributes
             .Builder()
@@ -715,6 +767,8 @@ class ExoPlaybackPlayer(
     override val onEOFPlaybackInstance: SharedFlow<Long> = onEOFPlaybackInstanceState
     override val streamFailure: SharedFlow<AndroidPlaybackRecoveryRequest> = streamFailureState
     override val shuffleEnabled: StateFlow<Boolean> = queue.shuffleEnabled
+    private val _shuffleMode = MutableStateFlow(ShuffleMode.NORMAL)
+    override val shuffleMode: StateFlow<ShuffleMode> = _shuffleMode.asStateFlow()
     override val currentPlaybackInstanceId: Long get() = currentInstance
     override val playbackCompletedAtEof: Boolean get() = currentInstance != 0L && lastEofInstance == currentInstance
     override val loadError: StateFlow<String?> = _loadError.asStateFlow()
@@ -1346,6 +1400,15 @@ class ExoPlaybackPlayer(
     ) {
         cancelNextInternal()
         queue.setQueue(songs, startIndex, recommendationsSongsOnly)
+        if (smartShuffle.active) {
+            // A queue restart never carries Smart over: it only turns on from its own control, and a
+            // restart that asks for shuffle asks for plain shuffle alone.
+            smartShuffle.cancel()
+            smartShuffle.active = false
+            smartShuffle.resetSession()
+            _shuffleMode.value = ShuffleMode.NORMAL
+            Settings.shared.smartShuffleEnabled = false
+        }
         if (preparePlayback) {
             request(queue.currentSong(), startPositionMs, resumePlayback = startPlaying)
         } else {
@@ -1366,6 +1429,15 @@ class ExoPlaybackPlayer(
         requestCounter++
         playbackTransitions.clear()
         queue.restore(snapshot)
+        if (smartShuffle.active) {
+            // Restored queues are startup restores, radio restarts or Device Connect mirrors; a local
+            // Smart session never survives them. Startup re-engages via restoreShuffleMode afterward.
+            smartShuffle.cancel()
+            smartShuffle.active = false
+            smartShuffle.resetSession()
+            _shuffleMode.value = ShuffleMode.NORMAL
+            Settings.shared.smartShuffleEnabled = false
+        }
         queueTrackChangePending = queueTrackChangePending || currentTrackChanged
     }
 
@@ -1381,6 +1453,40 @@ class ExoPlaybackPlayer(
 
     override val isReady: Boolean
         get() = controllerClock?.playback?.ready ?: (exo.playbackState == Player.STATE_READY)
+
+    override fun setShuffleMode(
+        mode: ShuffleMode,
+        preserveHistory: Boolean,
+    ) {
+        val shuffled = mode != ShuffleMode.NORMAL
+        if (queue.shuffleEnabled.value != shuffled) {
+            queue.toggleShuffle(preserveHistory, legacyShuffle = Settings.shared.useLegacyShuffle)
+            cancelNextIfQueueTargetChanged()
+        }
+        if (mode != ShuffleMode.SMART && smartShuffle.active) {
+            val pending = smartShuffle.pendingIndices()
+            smartShuffle.cancel()
+            smartShuffle.active = false
+            if (pending.isNotEmpty()) {
+                queue.removeAt(pending)
+                cancelNextIfQueueTargetChanged()
+                prepareEnqueuedCurrent(queue) { song, resume -> request(song, resumePlayback = resume) }
+            }
+        }
+        if (mode == ShuffleMode.SMART && !smartShuffle.active) {
+            smartShuffle.active = true
+            smartShuffle.resetSession()
+            // The queue may still be empty during restore; queue replacement and the restored-mode
+            // entry re-engage scheduling once real songs exist.
+            if (queue.items.value.isNotEmpty()) smartShuffle.schedule()
+        }
+        _shuffleMode.value = mode
+        Settings.shared.shuffleEnabled = shuffled
+        Settings.shared.smartShuffleEnabled = mode == ShuffleMode.SMART
+        Timber.tag(SMART_SHUFFLE_TAG).i("Mode set to %s (queue size %d)", mode.name, queue.items.value.size)
+    }
+
+    override fun trimSmartShuffleSnapshot(snapshot: MusicQueueSnapshot): MusicQueueSnapshot = smartShuffle.trimSnapshot(snapshot)
 
     override fun appendPlaylistSongs(songs: List<SongItem>) {
         queue.appendPage(songs)

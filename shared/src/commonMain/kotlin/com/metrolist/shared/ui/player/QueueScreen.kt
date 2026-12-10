@@ -145,6 +145,7 @@ import com.metrolist.shared.generated.resources.saved_to_library
 import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.select_track_by_artist
 import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.smart_shuffle
 import com.metrolist.shared.generated.resources.smart_shuffle_recommendation
 import com.metrolist.shared.generated.resources.suggested_tracks
 import com.metrolist.shared.generated.resources.undo
@@ -153,7 +154,9 @@ import com.metrolist.shared.generated.resources.up_next
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.moveSelection
 import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.playback.PlaybackCapabilities
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
@@ -254,6 +257,8 @@ sealed class QueueEvent {
 
     data object ToggleShuffle : QueueEvent()
 
+    data object ToggleSmartShuffle : QueueEvent()
+
     data object CycleRepeat : QueueEvent()
 
     data object ToggleSleepTimer : QueueEvent()
@@ -308,6 +313,7 @@ internal fun prepareQueueTracks(
             isSaved = item.isSaved,
             isDownloaded = item.id in downloadedSongIds,
             isSuggested = item.isSuggested,
+            isSmartRecommendation = item.isSmartRecommendation,
             canRemove = entryKey >= 0,
             queueIndex = index,
             entryKey = entryKey,
@@ -370,6 +376,8 @@ data class QueueScreenState(
     val tracks: List<QueueTrack> = emptyList(),
     val suggestedTracks: List<QueueTrack> = emptyList(),
     val isShuffleOn: Boolean = false,
+    val isSmartShuffleOn: Boolean = false,
+    val smartShuffleAvailable: Boolean = false,
     val repeatMode: Int = 0,
     val toolbarExpanded: Boolean = false,
     val isQueueLoading: Boolean = false,
@@ -920,6 +928,8 @@ fun QueueScreen(
         if (!isTv && (hasSelection || canControlPlayback)) {
             QueueBottomToolbar(
                 isShuffleOn = state.isShuffleOn,
+                isSmartShuffleOn = state.isSmartShuffleOn,
+                smartShuffleAvailable = state.smartShuffleAvailable,
                 repeatMode = state.repeatMode,
                 collapseIcon =
                     if (isDesktopPanel) MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight else MetrolistIcons.Rounded.KeyboardArrowDown,
@@ -960,6 +970,8 @@ internal fun QueueSheetDragHandle(modifier: Modifier = Modifier) {
 @Composable
 private fun QueueBottomToolbar(
     isShuffleOn: Boolean,
+    isSmartShuffleOn: Boolean = false,
+    smartShuffleAvailable: Boolean = false,
     repeatMode: Int,
     collapseIcon: ImageVector,
     selectionActions: List<PlayerMenuAction>? = null,
@@ -1025,6 +1037,24 @@ private fun QueueBottomToolbar(
                             contentDescription = stringResource(Res.string.shuffle),
                             tint = if (isShuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         )
+                    }
+                    if (smartShuffleAvailable) {
+                        // Right after shuffle everywhere, so the pair reads as "shuffle, and its
+                        // smarter layer" in both the player and this queue bar.
+                        IconButton(
+                            onClick = {
+                                hapticManager.perform(HapticEvent.PRESS)
+                                onEvent(QueueEvent.ToggleSmartShuffle)
+                            },
+                            modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
+                            Icon(
+                                imageVector = MetrolistIcons.Outlined.AutoAwesome,
+                                contentDescription = stringResource(Res.string.smart_shuffle),
+                                tint = if (isSmartShuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                     IconButton(
                         onClick = {
@@ -1784,6 +1814,7 @@ fun QueueScreen(
             uiState.queueChips,
             uiState.queueItems.size,
             uiState.isShuffleOn,
+            uiState.shuffleMode,
             uiState.repeatMode,
             uiState.isQueueLoading,
             selectedEntryKeys,
@@ -1807,6 +1838,8 @@ fun QueueScreen(
                 tracks = queuedTracks,
                 suggestedTracks = suggestedTracks,
                 isShuffleOn = uiState.isShuffleOn,
+                isSmartShuffleOn = uiState.shuffleMode == ShuffleMode.SMART,
+                smartShuffleAvailable = PlaybackCapabilities.supportsSmartShuffle,
                 repeatMode = uiState.repeatMode,
                 toolbarExpanded = false,
                 isQueueLoading = uiState.isQueueLoading,
@@ -1830,6 +1863,7 @@ fun QueueScreen(
                         event == QueueEvent.CommitReorder ||
                         event == QueueEvent.DeleteSelected ||
                         event == QueueEvent.ToggleShuffle ||
+                        event == QueueEvent.ToggleSmartShuffle ||
                         event == QueueEvent.CycleRepeat ||
                         event == QueueEvent.TogglePlayPause ||
                         event == QueueEvent.Previous ||
@@ -1935,6 +1969,10 @@ fun QueueScreen(
 
                 QueueEvent.ToggleShuffle -> {
                     viewModel.toggleShuffle()
+                }
+
+                QueueEvent.ToggleSmartShuffle -> {
+                    viewModel.toggleSmartShuffle()
                 }
 
                 QueueEvent.CycleRepeat -> {

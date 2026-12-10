@@ -141,6 +141,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.lyricsCuratorUrl
 import com.metrolist.shared.model.lyricsProviderUrl
 import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.playback.PlaybackCapabilities
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.repository.isLocalLyricsProvider
@@ -639,6 +640,13 @@ internal fun TabletPlayerContent(
                         onShowSleepTimer = onShowSleepTimer,
                         isShuffleOn = isShuffleOn,
                         onToggleShuffle = viewModel::toggleShuffle.takeUnless { playerType == PlayerType.CLASSIC },
+                        isSmartShuffleOn = uiState.isSmartShuffleOn,
+                        onSmartShuffleClick =
+                            if (PlaybackCapabilities.supportsSmartShuffle) {
+                                { viewModel.setSmartShuffle(!uiState.isSmartShuffleOn) }
+                            } else {
+                                null
+                            },
                         repeatMode = repeatMode,
                         onToggleRepeat = viewModel::toggleRepeat,
                         showQueueHandle = false,
@@ -1087,6 +1095,13 @@ internal fun LandscapePlayerContent(
                                     null
                                 },
                             isShuffled = isShuffleOn,
+                            onSmartShuffleClick =
+                                if (PlaybackCapabilities.supportsSmartShuffle && !isListenTogetherGuest) {
+                                    { viewModel.setSmartShuffle(!uiState.isSmartShuffleOn) }
+                                } else {
+                                    null
+                                },
+                            isSmartShuffled = uiState.isSmartShuffleOn,
                             onRepeatClick =
                                 {
                                     hapticManager.perform(HapticEvent.PRESS)

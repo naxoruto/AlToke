@@ -201,6 +201,7 @@ import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.video
 import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.playback.PlaybackCapabilities
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
@@ -2980,6 +2981,13 @@ fun PlayerScreen(
                                                 onShowSleepTimer = { showSleepTimerDialog = true },
                                                 isShuffleOn = isShuffleOn,
                                                 onToggleShuffle = viewModel::toggleShuffle,
+                                                isSmartShuffleOn = uiState.isSmartShuffleOn,
+                                                onSmartShuffleClick =
+                                                    if (PlaybackCapabilities.supportsSmartShuffle) {
+                                                        { viewModel.setSmartShuffle(!uiState.isSmartShuffleOn) }
+                                                    } else {
+                                                        null
+                                                    },
                                                 repeatMode = repeatMode,
                                                 onToggleRepeat = viewModel::toggleRepeat,
                                                 navigationBarBottomPadding = navigationBarBottomPadding,

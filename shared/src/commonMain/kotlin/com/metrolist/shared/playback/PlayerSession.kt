@@ -76,6 +76,12 @@ interface PlayerSession {
 
     fun toggleShuffle()
 
+    /** Applies a playback order; sessions without shuffle ignore the call. */
+    fun setShuffleMode(mode: ShuffleMode) = Unit
+
+    /** Current playback order, when the session tracks it. */
+    val shuffleMode: StateFlow<ShuffleMode>? get() = null
+
     fun startRadio(song: SongItem)
 
     fun selectQueueChip(chipId: String)

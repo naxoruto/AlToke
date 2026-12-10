@@ -27,6 +27,7 @@ import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.isAutoMixQueueSource
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.isRecommendedQueueSource
@@ -227,12 +228,22 @@ internal class AndroidQueueCoordinator(
 
     fun saveShuffleMode() {
         val queue = player.queueSnapshots.value
-        if (queue.displayedItems.isNotEmpty()) Settings.shared.shuffleEnabled = queue.isShuffled
+        if (queue.displayedItems.isNotEmpty()) {
+            Settings.shared.shuffleEnabled = queue.isShuffled
+            Settings.shared.smartShuffleEnabled = player.shuffleMode?.value == ShuffleMode.SMART
+        }
     }
 
     fun restoreShuffleMode() {
-        _shuffleModeEnabled.value =
-            restoredShuffleMode(Settings.shared.shuffleEnabled, Settings.shared.rememberShuffleAndRepeat)
+        val remember = Settings.shared.rememberShuffleAndRepeat
+        val mode =
+            when {
+                remember && Settings.shared.smartShuffleEnabled -> ShuffleMode.SMART
+                restoredShuffleMode(Settings.shared.shuffleEnabled, remember) -> ShuffleMode.SHUFFLE
+                else -> ShuffleMode.NORMAL
+            }
+        _shuffleModeEnabled.value = mode != ShuffleMode.NORMAL
+        player.setShuffleMode(mode)
     }
 
     fun buildPersistPlayerState(): PersistPlayerState? {
@@ -240,7 +251,7 @@ internal class AndroidQueueCoordinator(
         val queue = player.queueSnapshots.value
         if (queue.displayedItems.isEmpty()) return null
         val currentIndex = queue.currentIndex.coerceIn(queue.displayedItems.indices)
-        val persistedQueue = queue.copy(currentIndex = currentIndex)
+        val persistedQueue = player.trimSmartShuffleSnapshot(queue.copy(currentIndex = currentIndex))
         val radioSeedPending = radioSeedLockedSessionId == queueSessionId
 
         val remote = castState().takeIf { it.isConnected }?.forQueueEntry(player.queueState.value)
@@ -490,7 +501,11 @@ internal class AndroidQueueCoordinator(
                 startPositionMs = startPositionMs,
                 recommendationsSongsOnly = songsOnly,
             )
-            if (shuffleEnabled) player.toggleShuffle(preserveHistory = shuffleModeEnabled != true)
+            // Engage plain shuffle only when the new queue is not shuffled yet; the setQueue hook already
+            // re-engaged shuffle for an active Smart session, and a blind toggle here would undo it.
+            if (shuffleEnabled && !player.isShuffleEnabled) {
+                player.setShuffleMode(ShuffleMode.SHUFFLE, preserveHistory = shuffleModeEnabled != true)
+            }
             _shuffleModeEnabled.value = player.isShuffleEnabled
         }
     }
@@ -633,7 +648,9 @@ internal class AndroidQueueCoordinator(
                 if (remote != null) {
                     val state = player.queueState.value
                     player.removeQueueItems(state.entries.indices.filterTo(mutableSetOf()) { it != state.currentIndex })
-                    if (!Settings.shared.persistentShuffleAcrossQueues && player.isShuffleEnabled) player.toggleShuffle()
+                    if (!Settings.shared.persistentShuffleAcrossQueues && player.isShuffleEnabled) {
+                        player.setShuffleMode(ShuffleMode.NORMAL)
+                    }
                     if (startPlaying && !remote.isPlaying) onRemotePlay()
                 } else {
                     val queue = MusicQueue().apply { setQueue(listOf(current)) }

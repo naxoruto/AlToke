@@ -9,6 +9,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.Flow
@@ -202,6 +203,12 @@ interface PlaybackController {
     fun selectQueueChip(chipId: String) = Unit
 
     fun toggleShuffle() = Unit
+
+    /** Applies a playback order; platforms without it ignore the call. */
+    fun setShuffleMode(mode: ShuffleMode) = Unit
+
+    /** Current playback order, when the controller tracks it. */
+    val shuffleMode: StateFlow<ShuffleMode>? get() = null
 
     fun toggleRepeat() = Unit
 
