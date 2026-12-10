@@ -110,7 +110,9 @@ fun PlayerConnectedButtonGroup(
                     icon = MetrolistIcons.Rounded.Shuffle,
                     contentDescription = stringResource(Res.string.shuffle),
                     onClick = it,
-                    checked = isShuffled && !isSmartShuffled,
+                    // Lit whenever any shuffle is on; Smart implies shuffle, so both buttons show
+                    // active together and the pair reads as "shuffle, with the smart layer on".
+                    checked = isShuffled,
                 )
             },
             onSmartShuffleClick?.let {

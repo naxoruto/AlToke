@@ -1024,7 +1024,23 @@ private fun QueueBottomToolbar(
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
+                    IconButton(
+                        onClick = {
+                            hapticManager.perform(HapticEvent.PRESS)
+                            onEvent(QueueEvent.ToggleShuffle)
+                        },
+                        modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Rounded.Shuffle,
+                            contentDescription = stringResource(Res.string.shuffle),
+                            tint = if (isShuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                     if (smartShuffleAvailable) {
+                        // Right after shuffle everywhere, so the pair reads as "shuffle, and its
+                        // smarter layer" in both the player and this queue bar.
                         IconButton(
                             onClick = {
                                 hapticManager.perform(HapticEvent.PRESS)
@@ -1039,20 +1055,6 @@ private fun QueueBottomToolbar(
                                 tint = if (isSmartShuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                    }
-                    IconButton(
-                        onClick = {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            onEvent(QueueEvent.ToggleShuffle)
-                        },
-                        modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Rounded.Shuffle,
-                            contentDescription = stringResource(Res.string.shuffle),
-                            tint = if (isShuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
                     }
                     IconButton(
                         onClick = {

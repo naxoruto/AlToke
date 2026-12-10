@@ -1401,7 +1401,14 @@ class PlayerConnection(
     }
 
     override fun toggleShuffle() {
-        val next = if (_shuffleMode.value == ShuffleMode.NORMAL) ShuffleMode.SHUFFLE else ShuffleMode.NORMAL
+        // Degrade one step at a time so a stray tap never drops both smart and shuffle at once,
+        // matching the desktop player's behavior.
+        val next =
+            when (_shuffleMode.value) {
+                ShuffleMode.NORMAL -> ShuffleMode.SHUFFLE
+                ShuffleMode.SMART -> ShuffleMode.SHUFFLE
+                ShuffleMode.SHUFFLE -> ShuffleMode.NORMAL
+            }
         setShuffleMode(next)
     }
 

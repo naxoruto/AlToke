@@ -149,7 +149,8 @@ fun DesktopPlayerConnectedButtonGroup(
                     MetrolistIcons.Rounded.Shuffle,
                     stringResource(Res.string.shuffle),
                     it,
-                    isShuffled && !isSmartShuffled,
+                    // Lit whenever any shuffle is on, matching the mobile group; Smart implies shuffle.
+                    isShuffled,
                 )
             },
             onSmartShuffleClick?.let {
