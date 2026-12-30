@@ -4,7 +4,7 @@
 
 **Dale play a lo que te gusta y descubre algo nuevo por el camino.**
 
-Al-Toke es un reproductor de YouTube Music con un toque chileno, basado en [Metrolist](https://github.com/MetrolistGroup/Metrolist). El proyecto parte de su reproductor para Android, iOS y escritorio. Las primeras pruebas de Al-Toke serán en Windows.
+Al-Toke es un reproductor de YouTube Music con un toque chileno, basado en [Metrolist](https://github.com/MetrolistGroup/Metrolist). Está disponible para Windows y Android. Lo desarrolla [naxoruto](https://github.com/naxoruto).
 
 ## Novedades
 
@@ -12,7 +12,7 @@ Al-Toke es un reproductor de YouTube Music con un toque chileno, basado en [Metr
 
 iOS conserva por ahora el aleatorio normal.
 
-[Guía de desarrollo](docs/development.md) · [Licencia GPL-3.0](LICENSE)
+[Guía de desarrollo](docs/development.md) · [Privacidad](docs/privacy.md) · [Licencia GPL-3.0](LICENSE)
 
 ## Proyecto original
 
@@ -86,7 +86,12 @@ Consulta las [preguntas frecuentes de Metrolist](https://metrolist.cc/#faq).
 
 <h2 id="download-now">Descargas</h2>
 
-Al-Toke todavía no tiene instaladores publicados. La primera compilación prevista es para Windows. Aquí aparecerán las versiones cuando estén disponibles: [versiones de Al-Toke](https://github.com/naxoruto/AlToke/releases).
+Descarga la última versión desde las [versiones de Al-Toke](https://github.com/naxoruto/AlToke/releases/latest):
+
+- **Windows 10 o posterior (x64):** `Al-Toke-Windows.zip`. Extrae la carpeta completa y abre `Al-Toke.exe`. El programa no está firmado, así que Windows puede mostrar un aviso de SmartScreen.
+- **Android 7 o posterior:** `Al-Toke.apk`. Android te pedirá permiso para instalar aplicaciones desde el navegador o el gestor de archivos.
+
+Cada versión incluye `SHA256SUMS` para [comprobar la descarga](docs/install/README.md#verify-a-download). Lee también la [política de privacidad](docs/privacy.md).
 
 Al-Toke se instala aparte de Metrolist y guarda sus datos en su propia carpeta. En escritorio, la primera vez que se abre copia la biblioteca de las compilaciones anteriores sin modificar la original. En Android hay que crear una copia de seguridad en la app anterior y restaurarla en Al-Toke.
 

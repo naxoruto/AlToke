@@ -90,6 +90,7 @@ import com.metrolist.shared.ui.onboarding.OnboardingPage
 import com.metrolist.shared.ui.onboarding.OnboardingPageContent
 import com.metrolist.shared.ui.onboarding.OnboardingPreferences
 import com.metrolist.shared.ui.onboarding.OnboardingTransition
+import com.metrolist.shared.ui.onboarding.PRIVACY_POLICY_URL
 import com.metrolist.shared.ui.settings.SettingsHostChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
@@ -368,7 +369,7 @@ private fun DesktopOnboardingPage(
                     if (content.page == OnboardingPage.WELCOME || content.page == OnboardingPage.CRASH_REPORTS) {
                         val uriHandler = LocalUriHandler.current
                         TextButton(
-                            onClick = { val _ = runCatching { uriHandler.openUri("https://metrolist.cc/privacy") } },
+                            onClick = { val _ = runCatching { uriHandler.openUri(PRIVACY_POLICY_URL) } },
                             shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(Res.string.privacy_policy))

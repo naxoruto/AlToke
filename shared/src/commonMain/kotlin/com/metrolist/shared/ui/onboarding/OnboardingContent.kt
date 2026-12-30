@@ -327,14 +327,15 @@ private fun OnboardingPageLayout(
     }
 }
 
+const val PRIVACY_POLICY_URL = "https://github.com/naxoruto/AlToke/blob/main/docs/privacy.md"
+
 @Composable
 private fun PrivacyLink() {
     val uriHandler = LocalUriHandler.current
-    val privacyUrl = "https://metrolist.cc/privacy"
     var openFailed by remember { mutableStateOf(false) }
     Column {
         TextButton(
-            onClick = { openFailed = runCatching { uriHandler.openUri(privacyUrl) }.isFailure },
+            onClick = { openFailed = runCatching { uriHandler.openUri(PRIVACY_POLICY_URL) }.isFailure },
             shapes = ButtonDefaults.shapes(),
         ) {
             Text(stringResource(Res.string.onboarding_privacy_policy))
@@ -345,7 +346,7 @@ private fun PrivacyLink() {
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-            SelectionContainer { Text(privacyUrl) }
+            SelectionContainer { Text(PRIVACY_POLICY_URL) }
         }
     }
 }

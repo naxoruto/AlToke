@@ -19,6 +19,8 @@ jobs:
       actions: read
       checks: read
     name: Validate stable release
+    # Ships Metrolist's installer and stores. Al-Toke publishes its own packages; see docs/releasing.md.
+    if: github.repository == 'MetrolistGroup/Metrolist'
     runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 10
     outputs:

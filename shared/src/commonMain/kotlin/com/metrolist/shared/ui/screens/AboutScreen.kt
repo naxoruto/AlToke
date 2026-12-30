@@ -217,6 +217,16 @@ fun AboutScreen(
             )
 
             CollaboratorsList(
+                contributors = listOf(AboutContributors.maintainer),
+                text = text,
+                title = text.maintainerSection,
+                avatarSize = 64.dp,
+                colorScheme = colorScheme,
+                onContributorClick = { selectedContributor = it },
+                onContributorLongClick = onContributorLongClick,
+            )
+
+            CollaboratorsList(
                 contributors = listOf(AboutContributors.lead),
                 text = text,
                 title = text.creatorSection,

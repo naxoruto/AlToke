@@ -10,6 +10,7 @@ import com.metrolist.shared.playback.PlaybackClientStats
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.PLAYBACK_CLIENT_STATS_MESSAGE
 import com.metrolist.shared.utils.PLAYBACK_FAILURE_LOG_PREFIX
+import com.metrolist.shared.utils.SENTRY_DSN
 import com.metrolist.shared.utils.isCrashReportingAvailable
 import com.metrolist.shared.utils.sanitizeBreadcrumb
 import com.metrolist.shared.utils.sanitizeSentryEvent
@@ -107,7 +108,7 @@ internal fun configureDesktopSentry(
     environment: String,
     sourceRevision: String = BuildConfig.SOURCE_REVISION,
 ) {
-    options.dsn = "https://fe4474514a54a507252b26c60e229016@o4511744603193344.ingest.de.sentry.io/4511744608436304"
+    options.dsn = SENTRY_DSN
     options.sampleRate = 1.0
     options.tracesSampleRate = 0.0
     options.isDebug = System.getenv("SENTRY_DEBUG").toBoolean()
