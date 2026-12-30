@@ -73,7 +73,6 @@ import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.fullscreen
 import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.open_miniplayer
-import com.metrolist.shared.generated.resources.playback_normal
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sleep_timer
@@ -107,7 +106,6 @@ fun DesktopPlayerConnectedButtonGroup(
     isFullscreen: Boolean = false,
     onShuffleClick: (() -> Unit)? = null,
     isShuffled: Boolean = false,
-    onNormalClick: (() -> Unit)? = null,
     onSmartShuffleClick: (() -> Unit)? = null,
     isSmartShuffled: Boolean = false,
     onRepeatClick: (() -> Unit)? = null,
@@ -146,20 +144,13 @@ fun DesktopPlayerConnectedButtonGroup(
                     isLyricsActive,
                 )
             },
-            onNormalClick?.let {
-                PlayerControlAction(
-                    MetrolistIcons.Default.MusicNote,
-                    stringResource(Res.string.playback_normal),
-                    it,
-                    !isShuffled,
-                )
-            },
             onShuffleClick?.let {
                 PlayerControlAction(
                     MetrolistIcons.Rounded.Shuffle,
                     stringResource(Res.string.shuffle),
                     it,
-                    isShuffled && !isSmartShuffled,
+                    // Lit whenever any shuffle is on, matching the mobile group; Smart implies shuffle.
+                    isShuffled,
                 )
             },
             onSmartShuffleClick?.let {

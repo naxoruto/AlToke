@@ -116,6 +116,7 @@ import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.tray_quit_metrolist
 import com.metrolist.shared.generated.resources.user
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
@@ -581,19 +582,19 @@ fun FrameWindowScope.DesktopMenuBar(
                         text = stringResource(Res.string.menu_shuffle_off),
                         icon = menuIcon(shufflePainter),
                         selected = !PlayerState.shuffleEnabled,
-                        onClick = { PlayerState.setShuffleMode(PlayerState.ShuffleSelection.NORMAL) },
+                        onClick = { PlayerState.setShuffleMode(ShuffleMode.NORMAL) },
                     )
                     RadioButtonItem(
                         text = stringResource(Res.string.menu_shuffle_on),
                         icon = menuIcon(shufflePainter),
                         selected = PlayerState.shuffleEnabled && !PlayerState.smartShuffleEnabled,
-                        onClick = { PlayerState.setShuffleMode(PlayerState.ShuffleSelection.SHUFFLE) },
+                        onClick = { PlayerState.setShuffleMode(ShuffleMode.SHUFFLE) },
                     )
                     RadioButtonItem(
                         text = stringResource(Res.string.smart_shuffle),
                         icon = menuIcon(shufflePainter),
                         selected = PlayerState.smartShuffleEnabled,
-                        onClick = { PlayerState.setShuffleMode(PlayerState.ShuffleSelection.SMART) },
+                        onClick = { PlayerState.setShuffleMode(ShuffleMode.SMART) },
                     )
                 }
                 Menu(stringResource(Res.string.menu_repeat)) {

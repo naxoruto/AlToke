@@ -51,11 +51,13 @@ import com.metrolist.shared.generated.resources.repeat_mode_all
 import com.metrolist.shared.generated.resources.repeat_mode_off
 import com.metrolist.shared.generated.resources.repeat_mode_one
 import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.smart_shuffle
 import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.playback.PendingSeekPosition
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -98,6 +100,8 @@ internal fun DesktopMiniPlayerContent(
     val canSkipPrevious by player.canSkipPrevious.collectAsState()
     val canSkipNext by player.canSkipNext.collectAsState()
     val shuffled by player.shuffleModeEnabled.collectAsState()
+    val shuffleMode by player.shuffleMode.collectAsState()
+    val smartShuffled = shuffleMode == ShuffleMode.SMART
     val repeatMode by player.repeatMode.collectAsState()
     val volume by player.volume.collectAsState()
     val volumeLabel = stringResource(Res.string.volume)
@@ -161,6 +165,17 @@ internal fun DesktopMiniPlayerContent(
                         MetrolistIcons.Rounded.Shuffle,
                         stringResource(Res.string.shuffle),
                         tint = if (shuffled) MaterialTheme.colorScheme.primary else secondaryContentColor,
+                    )
+                }
+                IconButton(
+                    onClick = { player.setShuffleMode(if (smartShuffled) ShuffleMode.SHUFFLE else ShuffleMode.SMART) },
+                    enabled = !isGuest,
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(
+                        MetrolistIcons.Outlined.AutoAwesome,
+                        stringResource(Res.string.smart_shuffle),
+                        tint = if (smartShuffled) MaterialTheme.colorScheme.primary else secondaryContentColor,
                     )
                 }
                 IconButton(onClick = player::cycleRepeatMode, enabled = !isGuest, shapes = IconButtonDefaults.shapes()) {

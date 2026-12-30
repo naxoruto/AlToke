@@ -189,6 +189,7 @@ import com.metrolist.shared.generated.resources.smart_shuffle
 import com.metrolist.shared.generated.resources.stop_downloading
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playlistimport.PlaylistImportProgressIndicator
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -470,7 +471,7 @@ fun DesktopWindowScope.TopBarWithPlayer(
                                                 },
                                                 onClick = {
                                                     shuffleMenuExpanded = false
-                                                    PlayerState.setShuffleMode(PlayerState.ShuffleSelection.NORMAL)
+                                                    PlayerState.setShuffleMode(ShuffleMode.NORMAL)
                                                 },
                                             )
                                             DropdownMenuItem(
@@ -483,7 +484,7 @@ fun DesktopWindowScope.TopBarWithPlayer(
                                                 },
                                                 onClick = {
                                                     shuffleMenuExpanded = false
-                                                    PlayerState.setShuffleMode(PlayerState.ShuffleSelection.SHUFFLE)
+                                                    PlayerState.setShuffleMode(ShuffleMode.SHUFFLE)
                                                 },
                                             )
                                             DropdownMenuItem(
@@ -499,7 +500,7 @@ fun DesktopWindowScope.TopBarWithPlayer(
                                                 },
                                                 onClick = {
                                                     shuffleMenuExpanded = false
-                                                    PlayerState.setShuffleMode(PlayerState.ShuffleSelection.SMART)
+                                                    PlayerState.setShuffleMode(ShuffleMode.SMART)
                                                 },
                                             )
                                         }

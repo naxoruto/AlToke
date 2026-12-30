@@ -520,7 +520,8 @@ class Settings(
     var rememberShuffleAndRepeat by preference(true)
     var shuffleEnabled by preference(false)
     var smartShuffleEnabled by preference(false)
-    var smartShuffleFrequency by preference(SmartShuffleFrequency.ADAPTIVE)
+    var smartShuffleAutomatic by preference(true)
+    var smartShuffleInterval by preference(4)
     var androidAutoTargetPlaylist by preference(AndroidAutoTargetPlaylistKey, "")
     var androidAutoPinnedPlaylistsJson by preference(AndroidAutoPinnedPlaylistsJsonKey, "[]")
     var androidAutoPinnedPlaylistPlaybackMode by preference(

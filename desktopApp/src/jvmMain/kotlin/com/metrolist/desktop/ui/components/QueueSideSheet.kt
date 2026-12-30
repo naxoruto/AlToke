@@ -39,6 +39,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.playback.QUEUE_SOURCE_SMART_SHUFFLE
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongLikeState
@@ -196,6 +197,8 @@ internal fun DesktopQueueContent(
                         tracks = tracks,
                         suggestedTracks = suggestedTracks,
                         isShuffleOn = PlayerState.shuffleEnabled,
+                        isSmartShuffleOn = PlayerState.smartShuffleEnabled,
+                        smartShuffleAvailable = true,
                         repeatMode =
                             when (PlayerState.repeatMode) {
                                 RepeatMode.OFF -> 0
@@ -299,6 +302,12 @@ internal fun DesktopQueueContent(
 
                         QueueEvent.ToggleShuffle -> {
                             PlayerState.toggleShuffle()
+                        }
+
+                        QueueEvent.ToggleSmartShuffle -> {
+                            PlayerState.setShuffleMode(
+                                if (PlayerState.smartShuffleEnabled) ShuffleMode.SHUFFLE else ShuffleMode.SMART,
+                            )
                         }
 
                         QueueEvent.CycleRepeat -> {

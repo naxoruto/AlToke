@@ -125,6 +125,7 @@ import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QueuePlaybackRequest
+import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.SleepTimerController
 import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
@@ -380,7 +381,11 @@ class MusicService :
                     }
                     val initialRequestId = player.latestQueuePlaybackRequestId
                     replacement()
-                    if (shuffleEnabled) player.toggleShuffle(preserveHistory = shuffleModeEnabled != true)
+                    // Engage plain shuffle only when the queue is not shuffled yet, so an active Smart
+                    // session keeps its order instead of being unshuffled by this toggle.
+                    if (shuffleEnabled && !player.isShuffleEnabled) {
+                        player.setShuffleMode(ShuffleMode.SHUFFLE, preserveHistory = shuffleModeEnabled != true)
+                    }
                     _shuffleModeEnabled.value = player.isShuffleEnabled
                     if (songPlaybackMode == AutomotiveSongPlaybackMode.RADIO) {
                         songs.getOrNull(startIndex)?.let { song ->
@@ -642,6 +647,14 @@ class MusicService :
                 isCasting = { castManager.state.value.isConnected },
                 sabrPlaybackCache = audioCacheManager.sabrPlaybackCache,
             )
+        player.shuffleMode?.let { modes ->
+            serviceScope.launch {
+                // One source of truth for the session-facing shuffle flag: the player's own mode.
+                modes.collect { mode ->
+                    _shuffleModeEnabled.value = mode != ShuffleMode.NORMAL
+                }
+            }
+        }
         restorePlaybackParameters()
         queueCoordinator =
             AndroidQueueCoordinator(
@@ -3090,8 +3103,8 @@ class MusicService :
     internal suspend fun awaitPlaybackRestore() = playbackRestoreJob.join()
 
     private suspend fun restorePersistedPlayback() {
-        queueCoordinator.restoreShuffleMode()
         if (!Settings.shared.persistentQueue) {
+            queueCoordinator.restoreShuffleMode()
             Settings.shared.pendingContinuePlayback = false
             return
         }
@@ -3100,6 +3113,7 @@ class MusicService :
             finalPlaybackPersistence?.join()
             val raw = withContext(Dispatchers.IO) { Settings.shared.persistentPlaybackState }
             if (raw.isBlank()) {
+                queueCoordinator.restoreShuffleMode()
                 Settings.shared.pendingContinuePlayback = false
                 return
             }
@@ -3112,11 +3126,15 @@ class MusicService :
                 }
             val restoredSongs = restoredQueue.displayedItems
             if (restoredSongs.isEmpty()) {
+                queueCoordinator.restoreShuffleMode()
                 Settings.shared.pendingContinuePlayback = false
                 clearPersistedPlaybackState()
                 return
             }
             val restored = queueCoordinator.restorePersistedQueue(state, restoredQueue, expectedQueueSessionId, restoreModes)
+            // Restore the mode only once the queue exists, so Smart schedules against real songs
+            // instead of firing into an empty queue before the snapshot is back.
+            queueCoordinator.restoreShuffleMode()
             if (restored) {
                 val resumeMode = Settings.shared.resumeOnOpenMode
                 Settings.shared.pendingContinuePlayback =
@@ -3129,6 +3147,7 @@ class MusicService :
             throw e
         } catch (e: Exception) {
             Timber.e(e, "Failed to restore playback")
+            queueCoordinator.restoreShuffleMode()
             Settings.shared.pendingContinuePlayback = false
             clearPersistedPlaybackState()
         }
@@ -3759,7 +3778,10 @@ class MusicService :
                     if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
                         return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
                     }
-                    media3Player?.shuffleModeEnabled = !player.isShuffleEnabled
+                    // Toggle from the session clears Smart shuffle when turning off and engages plain
+                    // shuffle when turning on, through the single mode entry point.
+                    val next = if (player.isShuffleEnabled) ShuffleMode.NORMAL else ShuffleMode.SHUFFLE
+                    player.setShuffleMode(next)
                 }
 
                 MediaSessionConstants.ACTION_TOGGLE_START_RADIO -> {

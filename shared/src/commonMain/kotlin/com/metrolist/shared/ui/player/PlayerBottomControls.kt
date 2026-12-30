@@ -89,6 +89,8 @@ internal fun PlayerBottomControls(
     onShowSleepTimer: () -> Unit,
     isShuffleOn: Boolean,
     onToggleShuffle: (() -> Unit)?,
+    isSmartShuffleOn: Boolean = false,
+    onSmartShuffleClick: (() -> Unit)? = null,
     repeatMode: Int,
     onToggleRepeat: () -> Unit,
     navigationBarBottomPadding: Dp,
@@ -218,6 +220,8 @@ internal fun PlayerBottomControls(
                             }
                         },
                     isShuffled = isShuffleOn,
+                    onSmartShuffleClick = onSmartShuffleClick?.takeUnless { isListenTogetherGuest },
+                    isSmartShuffled = isSmartShuffleOn,
                     onRepeatClick =
                         if (!isListenTogetherGuest) {
                             {
