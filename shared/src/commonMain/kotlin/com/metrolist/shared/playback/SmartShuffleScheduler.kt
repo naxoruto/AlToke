@@ -152,6 +152,13 @@ class SmartShuffleScheduler(
                         index++
                         continue
                     }
+                    // Earlier passes may already have placed a suggestion ahead. Adding another one closer than
+                    // the interval would stack them, so continue counting from the existing one.
+                    val nextSuggestion = nextSuggestionIndex(index)
+                    if (nextSuggestion != null && nextSuggestion - index - 1 < interval) {
+                        index = nextSuggestion
+                        continue
+                    }
                     sinceSuggestion = 0
                     val seed = song.id
                     val state = seeds.getOrPut(seed) { SeedState() }
@@ -190,6 +197,11 @@ class SmartShuffleScheduler(
                 }
                 Logger.i(TAG, "Pass done: inserted=$inserted attempts=$attempts")
             }
+    }
+
+    private fun nextSuggestionIndex(afterIndex: Int): Int? {
+        val items = queue.items.value
+        return (afterIndex + 1..items.lastIndex).firstOrNull { items[it].queueSourceTitle == QUEUE_SOURCE_SMART_SHUFFLE }
     }
 
     private fun resolveInterval(originals: Int): Int =
