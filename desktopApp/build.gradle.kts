@@ -800,8 +800,8 @@ compose.desktop {
                 "-XX:ErrorFile=${
                     when (platform) {
                         "linux" -> "\$METROLIST_JVM_ERROR_FILE"
-                        "win" -> "\$USERPROFILE/.local/state/metrolist/logs/hs_err_pid%p.log"
-                        else -> "\$HOME/.local/state/metrolist/logs/hs_err_pid%p.log"
+                        "win" -> "\$USERPROFILE/.local/state/altoke/metrolist/logs/hs_err_pid%p.log"
+                        else -> "\$HOME/.local/state/altoke/metrolist/logs/hs_err_pid%p.log"
                     }
                 }",
             ) + desktopModuleJvmArgs + desktopMemoryJvmArgs
@@ -837,9 +837,9 @@ compose.desktop {
                 } else {
                     versionComponents.joinToString(".")
                 }
-            description = "Metrolist"
+            description = "Al Toke"
             copyright = "© 2026 Metrolist"
-            vendor = "MetrolistGroup"
+            vendor = "Al Toke"
 
             appResourcesRootDir.set(nativeResourcesDir)
 
@@ -901,7 +901,7 @@ compose.desktop {
 
 val cdsCache =
     when (platform) {
-        "win" -> "\$LOCALAPPDATA/Metrolist/cache"
+        "win" -> "\$LOCALAPPDATA/AlToke/cache"
         "mac" -> "\$HOME/Library/Caches/com.metrolist.desktop"
         else -> "\$METROLIST_CDS_CACHE"
     }

@@ -4,8 +4,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** GitHub repository whose releases update this app. Metrolist's own packages use another app ID and database. */
+const val RELEASES_REPOSITORY = "naxoruto/AlToke"
+
 /** The repository's latest stable release; GitHub excludes drafts and prereleases from `releases/latest`. */
-const val LATEST_RELEASE_URL = "https://api.github.com/repos/MetrolistGroup/Metrolist/releases/latest"
+const val LATEST_RELEASE_URL = "https://api.github.com/repos/$RELEASES_REPOSITORY/releases/latest"
 
 @Serializable
 data class LatestRelease(

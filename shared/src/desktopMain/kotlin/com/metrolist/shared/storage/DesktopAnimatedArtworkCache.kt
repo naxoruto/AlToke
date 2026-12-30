@@ -2,6 +2,7 @@ package com.metrolist.shared.storage
 
 import coil3.disk.DiskCache
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.APP_DATA_DIRECTORY
 import com.metrolist.shared.utils.PortableMode
 import com.metrolist.shared.utils.XdgUtils
 import okio.Path.Companion.toPath
@@ -70,12 +71,12 @@ class DesktopAnimatedArtworkCache internal constructor(
                     System.getProperty("os.name").startsWith("Windows", ignoreCase = true) -> {
                         File(
                             System.getenv("LOCALAPPDATA")?.takeIf(String::isNotBlank)?.let(::File) ?: File(home, "AppData/Local"),
-                            "Metrolist",
+                            APP_DATA_DIRECTORY,
                         )
                     }
 
                     System.getProperty("os.name").startsWith("Mac", ignoreCase = true) -> {
-                        File(home, "Library/Application Support/Metrolist")
+                        File(home, "Library/Application Support/$APP_DATA_DIRECTORY")
                     }
 
                     else -> {

@@ -57,7 +57,7 @@ def environment(profile):
         path = profile / kind.lower()
         path.mkdir(exist_ok=True)
         env[f"XDG_{kind}_HOME"] = str(path)
-    config = profile / "config/metrolist/settings.properties"
+    config = profile / "config/altoke/metrolist/settings.properties"
     config.parent.mkdir(exist_ok=True)
     if not config.exists():
         config.write_text("desktopOnboardingComplete=true\ndesktopOnboardingInitialized=true\n"
@@ -147,8 +147,8 @@ def window_image(connection):
 
 
 def release_options(config, profile):
-    cache = profile / "cache/metrolist"
-    logs = profile / "state/metrolist/logs"
+    cache = profile / "cache/altoke/metrolist"
+    logs = profile / "state/altoke/metrolist/logs"
     cache.mkdir(parents=True, exist_ok=True)
     logs.mkdir(parents=True, exist_ok=True)
     variables = {"APPDIR": str(config.resolve().parent), "METROLIST_CDS_CACHE": str(cache),

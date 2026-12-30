@@ -31,9 +31,12 @@ object PortableMode {
         }
     }
 
-    /** Maps a saved absolute path inside another location or copy of the portable directory, such as another drive letter, onto this one. */
+    /**
+     * Maps a saved absolute path inside another location or copy of the portable directory, such as another drive letter, onto this one.
+     * Installed copies map paths inside Metrolist's folders, saved before the library was copied out of them.
+     */
     fun rebase(path: String): String {
-        val root = directory ?: return path
+        val root = directory ?: return XdgUtils.legacyAppFolders().rebase(path, XdgUtils.appFolders())
         val file = File(path)
         if (!file.isAbsolute) return path
         val names = runCatching { file.toPath() }.getOrNull()?.map(Path::toString) ?: return path

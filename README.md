@@ -86,6 +86,8 @@ Consulta las [preguntas frecuentes de Metrolist](https://metrolist.cc/#faq).
 
 Al Toke todavía no tiene instaladores publicados. La primera compilación prevista es para Windows. Aquí aparecerán las versiones cuando estén disponibles: [versiones de Al Toke](https://github.com/naxoruto/AlToke/releases).
 
+Al Toke se instala aparte de Metrolist y guarda sus datos en su propia carpeta. En escritorio, la primera vez que se abre copia la biblioteca de las compilaciones anteriores sin modificar la original. En Android hay que crear una copia de seguridad en la app anterior y restaurarla en Al Toke.
+
 Para descargar la aplicación original, visita las [versiones de Metrolist](https://github.com/MetrolistGroup/Metrolist/releases) o su [guía de instalación](docs/install/README.md).
 
 <div align="center">
