@@ -145,7 +145,7 @@ object DesktopUpdateManager {
         withContext(Dispatchers.IO) {
             mutableDownloadProgress.value = null
             runCatching {
-                val root = checkNotNull(installationRoot()) { "Metrolist installation was not found" }.root
+                val root = checkNotNull(installationRoot()) { "Al-Toke installation was not found" }.root
                 val release = getRelease("$API_BASE/releases/tags/v$version")
                 val errorMsg = getString(Res.string.update_not_published_stable)
                 check(release.tagName == "v$version" && release.canInstall(registeredInstallation = true)) { errorMsg }
@@ -257,9 +257,9 @@ object DesktopUpdateManager {
                 )
             val marker = json.decodeFromString<DesktopInstallMarker>(Files.readString(root.resolve("manager/install.json")))
             check(marker.schema == 1 && marker.appId == "io.github.naxoruto.altoke.desktop" && marker.version == registeredVersion) {
-                "Metrolist installation metadata is invalid"
+                "Al-Toke installation metadata is invalid"
             }
-            check(Files.isRegularFile(root.resolve("app/Metrolist.exe"))) { "Metrolist installation is incomplete" }
+            check(Files.isRegularFile(root.resolve("app/Al-Toke.exe"))) { "Al-Toke installation is incomplete" }
             check(
                 isRunningRegisteredDesktop(
                     root,
@@ -354,7 +354,7 @@ private data class DesktopInstallation(
 internal fun isRunningRegisteredDesktop(
     root: Path,
     command: String?,
-): Boolean = command != null && runCatching { Files.isSameFile(root.resolve("app/Metrolist.exe"), Path.of(command)) }.getOrDefault(false)
+): Boolean = command != null && runCatching { Files.isSameFile(root.resolve("app/Al-Toke.exe"), Path.of(command)) }.getOrDefault(false)
 
 internal suspend fun copyVerifiedUpdate(
     input: InputStream,

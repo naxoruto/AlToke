@@ -236,7 +236,7 @@ private class VerifyReleaseDistributableAction(
         check(listOf(baseArchive, windowsBaseArchive).any { it.isFile && it.length() > 0 }) {
             "Release distributable must contain a base CDS archive"
         }
-        val launcherConfig = root.walkTopDown().single { it.name == "Metrolist.cfg" }.readText()
+        val launcherConfig = root.walkTopDown().single { it.name in setOf("Al-Toke.cfg", "Metrolist.cfg") }.readText()
         listOf(
             "-Xshare:auto",
             "-XX:+VerifySharedSpaces",

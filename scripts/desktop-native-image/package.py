@@ -38,8 +38,8 @@ def archive(directory, destination):
 
 
 def validate_windows(image):
-    if not (image / 'Metrolist.exe').is_file():
-        raise ValueError('Windows native image has no Metrolist.exe launcher')
+    if not (image / 'Al-Toke.exe').is_file():
+        raise ValueError('Windows native image has no Al-Toke.exe launcher')
     for path in image.rglob('*'):
         if path.suffix.lower() not in ('.exe', '.dll'):
             continue
@@ -158,7 +158,7 @@ def package(image, target, destination, version, graal=None):
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()
         if digest != checksum.read_text().strip():
             raise ValueError('Windows login helper checksum mismatch')
-        (image / 'install-manifest.json').write_text(json.dumps({'schema':1,'appId':'com.metrolist.desktop','version':version,'platform':'windows','architecture':'x86_64','launcher':'Metrolist.exe'},indent=2)+'\n')
+        (image / 'install-manifest.json').write_text(json.dumps({'schema':1,'appId':'io.github.naxoruto.altoke.desktop','version':version,'platform':'windows','architecture':'x86_64','launcher':'Al-Toke.exe'},indent=2)+'\n')
         output = destination / (name + '.zip')
         archive(image, output)
     elif target == 'macos-arm64':

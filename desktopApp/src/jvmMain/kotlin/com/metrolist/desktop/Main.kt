@@ -66,9 +66,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
@@ -87,7 +85,6 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import coil3.compose.setSingletonImageLoaderFactory
 import com.materialkolor.ktx.isLight
-import com.materialkolor.utils.ColorUtils
 import com.metrolist.desktop.backup.DesktopAutomaticBackupScheduler
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
 import com.metrolist.desktop.crash.DesktopCrashRecovery
@@ -247,6 +244,7 @@ import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.screens.SupportPrompt
 import com.metrolist.shared.ui.settings.SettingsPageId
+import com.metrolist.shared.ui.theme.BrandBackground
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.ui.utils.desktopMouseScrollFactors
 import com.metrolist.shared.ui.utils.softwareRendering
@@ -796,14 +794,14 @@ private suspend fun startupRuntimeAvailable(): Boolean {
         if (error !is Exception && error !is LinkageError) throw error
         val location = System.getProperty("java.io.tmpdir")
         val message =
-            "Metrolist cannot initialize its native runtime or temporary storage.\n\n" +
+            "Al-Toke cannot initialize its native runtime or temporary storage.\n\n" +
                 "Location: $location\n" +
                 "Error: ${error.message ?: error::class.simpleName}\n\n" +
-                "Free disk space or adjust the temporary directory, then restart Metrolist."
+                "Free disk space or adjust the temporary directory, then restart Al-Toke."
         System.err.println(message)
         error.printStackTrace(System.err)
         withTimeoutOrNull(3_000L) { startup.windowShown.await() }
-        showStartupErrorDialog(message, "Metrolist startup error")
+        showStartupErrorDialog(message, "Al-Toke startup error")
         false
     } finally {
         probe?.let { val _ = runCatching { Files.deleteIfExists(it) } }
@@ -990,47 +988,15 @@ private fun exitOnOmarchy(): Nothing {
     exitProcess(1)
 }
 
-private fun iconGradient(
-    iconColor: Color,
-    start: Offset,
-    end: Offset,
-): Brush =
-    Brush.linearGradient(
-        colors = listOf(iconColor.copy(alpha = 0.8f), iconColor, iconColor.copy(alpha = 0.6f)),
-        start = start,
-        end = end,
-    )
-
 private fun DrawScope.drawIconForeground(
     logoPainter: Painter,
-    iconColor: Color,
     contentTopLeft: Offset,
     contentSize: Size,
 ) {
-    val center = contentTopLeft + Offset(contentSize.width / 2f, contentSize.height / 2f)
-    drawCircle(color = iconColor, radius = contentSize.minDimension / 2.5f, center = center)
-
-    with(logoPainter) {
-        val logoSize = contentSize * 0.75f
-        val offset = contentTopLeft + Offset((contentSize.width - logoSize.width) / 2f, (contentSize.height - logoSize.height) / 2f)
-        translate(offset.x, offset.y) {
-            draw(
-                logoSize,
-                colorFilter =
-                    ColorFilter.tint(
-                        color =
-                            if (ColorUtils.calculateLuminance(iconColor.toArgb()) > 0.4) {
-                                Color(
-                                    red = iconColor.red * (32f / 255f),
-                                    green = iconColor.green * (32f / 255f),
-                                    blue = iconColor.blue * (32f / 255f),
-                                )
-                            } else {
-                                Color.White
-                            },
-                    ),
-            )
-        }
+    val logoSize = contentSize * 0.84f
+    val offset = contentTopLeft + Offset((contentSize.width - logoSize.width) / 2f, (contentSize.height - logoSize.height) / 2f)
+    translate(offset.x, offset.y) {
+        with(logoPainter) { draw(logoSize) }
     }
 }
 
@@ -1107,7 +1073,7 @@ private fun runDesktopApp(args: Array<String>) {
     flushDesktopCredentialWarnings()
     startup.trace("settings")
 
-    AppLogger.info("Main", "Metrolist starting up")
+    AppLogger.info("Main", "Al-Toke starting up")
     AppLogger.info("Main", "OS: ${OsUtil.name}")
     val javaVersion = Runtime.version()
     AppLogger.info(
@@ -1423,21 +1389,14 @@ private fun runDesktopApp(args: Array<String>) {
         }
 
         val logoPainter = painterResource(Res.drawable.logo_foreground)
-        val iconColor =
-            UiState.seedColor
-
-        val dynamicIcon =
-            remember(iconColor) {
+        val appIcon =
+            remember(logoPainter) {
                 object : Painter() {
                     override val intrinsicSize: Size = Size(256f, 256f)
 
                     override fun DrawScope.onDraw() {
-                        drawCircle(
-                            brush = iconGradient(iconColor, Offset.Zero, Offset(size.width, size.height)),
-                            radius = size.minDimension / 2,
-                            center = center,
-                        )
-                        drawIconForeground(logoPainter, iconColor, Offset.Zero, size)
+                        drawCircle(BrandBackground)
+                        drawIconForeground(logoPainter, Offset.Zero, size)
                     }
                 }
             }
@@ -1447,7 +1406,7 @@ private fun runDesktopApp(args: Array<String>) {
             // unlike the plain circle used elsewhere. Taskbar.setIconImage() doesn't mask this
             // automatically, so the shape has to be baked in to match other Dock icons.
             val macDockIcon =
-                remember(iconColor) {
+                remember(logoPainter) {
                     object : Painter() {
                         override val intrinsicSize: Size = Size(256f, 256f)
 
@@ -1456,17 +1415,12 @@ private fun runDesktopApp(args: Array<String>) {
                             val contentTopLeft = Offset(inset, inset)
                             val contentSize = Size(size.width - inset * 2, size.height - inset * 2)
                             drawRoundRect(
-                                brush =
-                                    iconGradient(
-                                        iconColor,
-                                        contentTopLeft,
-                                        contentTopLeft + Offset(contentSize.width, contentSize.height),
-                                    ),
+                                color = BrandBackground,
                                 topLeft = contentTopLeft,
                                 size = contentSize,
                                 cornerRadius = CornerRadius(contentSize.minDimension * 0.22f),
                             )
-                            drawIconForeground(logoPainter, iconColor, contentTopLeft, contentSize)
+                            drawIconForeground(logoPainter, contentTopLeft, contentSize)
                         }
                     }
                 }
@@ -1525,7 +1479,7 @@ private fun runDesktopApp(args: Array<String>) {
             }
         }
 
-        val appTitle = if (BuildConfig.DEBUG) "Al Toke Debug" else "Al Toke"
+        val appTitle = if (BuildConfig.DEBUG) "Al-Toke Debug" else "Al-Toke"
         val windowTitle =
             if (backendReady) {
                 PlayerState.currentTrack?.takeIf { it.title.isNotBlank() }?.let { track ->
@@ -1541,7 +1495,7 @@ private fun runDesktopApp(args: Array<String>) {
             state = windowState,
             undecorated = isLinux && !useSystemWindowFrame,
             transparent = false,
-            icon = dynamicIcon,
+            icon = appIcon,
             minimumSize = DpSize(800.dp, 500.dp),
         ) {
             LaunchedEffect(awtFrame, taoWindow) {

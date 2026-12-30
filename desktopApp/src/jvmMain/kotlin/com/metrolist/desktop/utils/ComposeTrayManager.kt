@@ -198,7 +198,7 @@ object ComposeTrayManager {
                 } else {
                     stringResource(Res.string.tray_tooltip_paused, title, artistStr)
                 }
-            } ?: "Metrolist"
+            } ?: "Al-Toke"
 
         val currentArtistLabel =
             currentTrack?.let { track ->

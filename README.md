@@ -1,8 +1,10 @@
-# Al Toke
+<img src="assets/ic_launcher-playstore.png" alt="Logo de Al-Toke" width="128" />
+
+# Al-Toke
 
 **Dale play a lo que te gusta y descubre algo nuevo por el camino.**
 
-Al Toke es un reproductor de YouTube Music con un toque chileno, basado en [Metrolist](https://github.com/MetrolistGroup/Metrolist). El proyecto parte de su reproductor para Android, iOS y escritorio. Las primeras pruebas de Al Toke serán en Windows.
+Al-Toke es un reproductor de YouTube Music con un toque chileno, basado en [Metrolist](https://github.com/MetrolistGroup/Metrolist). El proyecto parte de su reproductor para Android, iOS y escritorio. Las primeras pruebas de Al-Toke serán en Windows.
 
 ## Novedades
 
@@ -54,7 +56,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
 
 ## Características
 
-### Aportes de Al Toke
+### Aportes de Al-Toke
 
 Estos cambios forman parte de la versión en desarrollo para Android y Windows.
 
@@ -84,9 +86,9 @@ Consulta las [preguntas frecuentes de Metrolist](https://metrolist.cc/#faq).
 
 <h2 id="download-now">Descargas</h2>
 
-Al Toke todavía no tiene instaladores publicados. La primera compilación prevista es para Windows. Aquí aparecerán las versiones cuando estén disponibles: [versiones de Al Toke](https://github.com/naxoruto/AlToke/releases).
+Al-Toke todavía no tiene instaladores publicados. La primera compilación prevista es para Windows. Aquí aparecerán las versiones cuando estén disponibles: [versiones de Al-Toke](https://github.com/naxoruto/AlToke/releases).
 
-Al Toke se instala aparte de Metrolist y guarda sus datos en su propia carpeta. En escritorio, la primera vez que se abre copia la biblioteca de las compilaciones anteriores sin modificar la original. En Android hay que crear una copia de seguridad en la app anterior y restaurarla en Al Toke.
+Al-Toke se instala aparte de Metrolist y guarda sus datos en su propia carpeta. En escritorio, la primera vez que se abre copia la biblioteca de las compilaciones anteriores sin modificar la original. En Android hay que crear una copia de seguridad en la app anterior y restaurarla en Al-Toke.
 
 Para descargar la aplicación original, visita las [versiones de Metrolist](https://github.com/MetrolistGroup/Metrolist/releases) o su [guía de instalación](docs/install/README.md).
 

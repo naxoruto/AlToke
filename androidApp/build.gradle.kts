@@ -79,6 +79,9 @@ abstract class GenerateAndroidStringsTask : DefaultTask() {
 
         fun key(element: Element) = "${element.tagName}/${element.getAttribute("name")}"
         val base = entries(catalogs.single { it.first == "values" }.second).associateBy(::key)
+        // Same rule as :shared:prepareComposeResourceAliases: the app's name replaces Metrolist's unless the English text keeps it.
+        val upstreamName = Regex("Metro[Ll]ist|مترولیست|मेट्रोलिस्ट")
+        val upstreamEntries = base.filterValues { upstreamName.containsMatchIn(it.textContent) }.keys
         require(required.all(base::containsKey)) {
             "Android references missing shared strings: ${required.filterNot(base::containsKey).joinToString()}"
         }
@@ -86,13 +89,17 @@ abstract class GenerateAndroidStringsTask : DefaultTask() {
         output.deleteRecursively()
         val transformer = TransformerFactory.newInstance().newTransformer()
 
-        fun escapeAndroidText(node: Node) {
+        fun prepareAndroidText(
+            node: Node,
+            keepUpstreamName: Boolean,
+        ) {
             if (node.nodeType == Node.TEXT_NODE || node.nodeType == Node.CDATA_SECTION_NODE) {
+                if (!keepUpstreamName) node.nodeValue = upstreamName.replace(node.nodeValue, "Al-Toke")
                 // Android resources drop bare quotes; the shared catalogs store plain ' and " for Compose.
                 node.nodeValue = node.nodeValue.replace("'", "\\u0027").replace("\"", "\\u0022")
             }
             for (index in 0 until node.childNodes.length) {
-                escapeAndroidText(node.childNodes.item(index))
+                prepareAndroidText(node.childNodes.item(index), keepUpstreamName)
             }
         }
         catalogs.forEach { (qualifier, root) ->
@@ -101,7 +108,7 @@ abstract class GenerateAndroidStringsTask : DefaultTask() {
             document.appendChild(resources)
             entries(root).filter { key(it) in required }.forEach {
                 val entry = document.importNode(it, true)
-                escapeAndroidText(entry)
+                prepareAndroidText(entry, key(it) in upstreamEntries)
                 resources.appendChild(entry)
             }
             val destination = File(output, "$qualifier/strings.xml")
@@ -302,7 +309,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             ndk.debugSymbolLevel = "FULL"
-            manifestPlaceholders["appLabel"] = "Al Toke"
+            manifestPlaceholders["appLabel"] = "Al-Toke"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -325,7 +332,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
-            manifestPlaceholders["appLabel"] = "Al Toke Debug"
+            manifestPlaceholders["appLabel"] = "Al-Toke Debug"
         }
     }
 

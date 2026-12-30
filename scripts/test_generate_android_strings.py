@@ -33,6 +33,7 @@ class GenerateAndroidStringsTest(unittest.TestCase):
         self.write('src/main/kotlin/References.kt', '''
 val title = R.string.title
 val count = R.plurals.tracks
+val names = listOf(R.string.credit, R.string.welcome)
 val frameworkTitle = android.R.string.ok
 val frameworkCount = android.R.plurals.unknown_framework_plural
 ''')
@@ -49,9 +50,13 @@ val frameworkCount = android.R.plurals.unknown_framework_plural
 <string name="xml_only" translatable="false">XML</string>
 <plurals name="xml_tracks"><item quantity="other">%1$d tracks</item></plurals>
 <string name="shared_only"><xliff:g id="name">%1$s</xliff:g>'s music</string>
+<string name="credit">Based on Metrolist</string>
+<string name="welcome">Welcome to Al-Toke</string>
 <string name="unused">Unused</string>
 </resources>''')
         self.write_catalog('values-fr', '''<resources>
+<string name="credit">Basé sur Metrolist</string>
+<string name="welcome">Bienvenue sur <b>Metrolist</b></string>
 <string name="title">C'est <b>"l'artiste"</b></string>
 <string name="unused">Inutilisé</string>
 </resources>''')
@@ -80,7 +85,7 @@ val frameworkCount = android.R.plurals.unknown_framework_plural
         self.generate()
         base = ElementTree.parse(self.output / 'values/strings.xml').getroot()
         entries = {entry.attrib['name']: entry for entry in base}
-        self.assertEqual({'title', 'tracks', 'xml_only', 'xml_tracks', 'shared_only'}, set(entries))
+        self.assertEqual({'title', 'tracks', 'xml_only', 'xml_tracks', 'shared_only', 'credit', 'welcome'}, set(entries))
         self.assertEqual('false', entries['xml_only'].get('translatable'))
         self.assertEqual("It\\u0027s Sam\\u0027s music\\u0027s turn", ''.join(entries['title'].itertext()))
         self.assertEqual('music\\u0027s', entries['title'].find('b/i').text)
@@ -91,8 +96,12 @@ val frameworkCount = android.R.plurals.unknown_framework_plural
         self.assertEqual('%1$s\\u0027s music', ''.join(entries['shared_only'].itertext()))
         self.assertIsNotNone(entries['shared_only'].find('{urn:oasis:names:tc:xliff:document:1.2}g'))
         localized = ElementTree.parse(self.output / 'values-fr/strings.xml').getroot()
-        self.assertEqual(['title'], [entry.attrib['name'] for entry in localized])
-        self.assertEqual('C\\u0027est \\u0022l\\u0027artiste\\u0022', ''.join(localized[0].itertext()))
+        translated = {entry.attrib['name']: ''.join(entry.itertext()) for entry in localized}
+        self.assertEqual({
+            'credit': 'Basé sur Metrolist',
+            'welcome': 'Bienvenue sur Al-Toke',
+            'title': 'C\\u0027est \\u0022l\\u0027artiste\\u0022',
+        }, translated)
         self.assertEqual(original, (self.catalog / 'values/strings.xml').read_bytes())
 
     def test_cache_restores_identical_catalog_in_another_checkout(self):
