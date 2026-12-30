@@ -74,7 +74,6 @@ import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.view_album
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewAspectRatio
-import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
@@ -394,7 +393,7 @@ fun PlayerSecondaryButtons(
         touchTarget = 40.dp,
         onShuffleClick = PlayerState.shuffleToggleAction(),
         isShuffled = PlayerState.shuffleEnabled,
-        onSmartShuffleClick = PlayerState.shuffleSelectionAction(ShuffleMode.SMART),
+        onSmartShuffleClick = PlayerState.smartShuffleToggleAction(),
         isSmartShuffled = PlayerState.smartShuffleEnabled,
         onRepeatClick = if (!isListenTogetherGuest) ({ PlayerState.cycleRepeatMode() }) else null,
         repeatMode = PlayerState.repeatMode,

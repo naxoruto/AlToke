@@ -17,6 +17,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
+ * Whether this queue is an edited version of [previous] and not a replacement for it. Smart shuffle
+ * stays on when a linked device skips, adds or removes songs, and ends when it plays something else
+ * or turns shuffle off.
+ */
+fun MusicQueueSnapshot.continuesSmartShuffleFrom(previous: MusicQueueSnapshot): Boolean {
+    if (!isShuffled || previous.originalItems.isEmpty()) return false
+    val ids = originalItems.mapTo(mutableSetOf()) { it.id }
+    return previous.originalItems.count { it.id in ids } * 2 >= previous.originalItems.size
+}
+
+/**
  * Interleaves YouTube Music radio recommendations into a queue.
  *
  * Suggestions arrive after a configurable number of original songs, skip anything already queued,

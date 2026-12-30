@@ -115,7 +115,6 @@ import com.metrolist.shared.generated.resources.playback_reconnecting
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
-import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
@@ -1120,7 +1119,7 @@ fun StandardBottomPlayer(
                             isFullscreen = PlayerState.isFullscreen,
                             onShuffleClick = PlayerState.shuffleToggleAction(),
                             isShuffled = PlayerState.shuffleEnabled,
-                            onSmartShuffleClick = PlayerState.shuffleSelectionAction(ShuffleMode.SMART),
+                            onSmartShuffleClick = PlayerState.smartShuffleToggleAction(),
                             isSmartShuffled = PlayerState.smartShuffleEnabled,
                             onRepeatClick = if (!isListenTogetherGuest) ({ PlayerState.cycleRepeatMode() }) else null,
                             repeatMode = PlayerState.repeatMode,
