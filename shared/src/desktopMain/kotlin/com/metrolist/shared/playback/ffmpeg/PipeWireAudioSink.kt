@@ -203,7 +203,7 @@ internal class PipeWireAudioSink(
                     "media.type" to "Audio",
                     "media.category" to "Playback",
                     "media.role" to "Music",
-                    "application.name" to "Metrolist",
+                    "application.name" to "Al-Toke",
                     "node.name" to "metrolist-audio",
                 )) {
                     checkResult(api.pw_properties_set(properties, key, value))

@@ -550,6 +550,31 @@ val prepareComposeResourceAliases =
             from(catalog.dir("values-$legacy")) { into("values-$modern") }
         }
         into(layout.buildDirectory.dir("generated/composeResourceAliases"))
+        doLast {
+            // Translations come from Metrolist. Entries whose English text no longer names it take the app's name here,
+            // so the translated catalogs stay unedited. generateAndroidStrings applies the same rule.
+            val entry = Regex("""<(string|plurals|string-array) name="(\w+)".*?</\1>""", RegexOption.DOT_MATCHES_ALL)
+            val upstreamName = Regex("Metro[Ll]ist|مترولیست|मेट्रोलिस्ट")
+            val upstreamEntries =
+                entry
+                    .findAll(destinationDir.resolve("values/strings.xml").readText())
+                    .filter { upstreamName.containsMatchIn(it.value) }
+                    .map { it.groupValues[2] }
+                    .toSet()
+            destinationDir
+                .listFiles { file -> file.name.startsWith("values-") }
+                .orEmpty()
+                .map { it.resolve("strings.xml") }
+                .filter(File::isFile)
+                .forEach { catalogFile ->
+                    val text = catalogFile.readText()
+                    catalogFile.writeText(
+                        entry.replace(text) { match ->
+                            if (match.groupValues[2] in upstreamEntries) match.value else upstreamName.replace(match.value, "Al-Toke")
+                        },
+                    )
+                }
+        }
     }
 
 compose.resources {

@@ -185,7 +185,7 @@ while True:
                     if missing:
                         (logs/"native_err_pid1.log").write_text("MissingJNIRegistrationError")
                     return Mock(returncode=0)
-                with patch.object(smoke,"packaged_command",return_value=nullcontext(["Metrolist.exe"])), patch.object(smoke.subprocess,"run",side_effect=run):
+                with patch.object(smoke,"packaged_command",return_value=nullcontext(["Al-Toke.exe"])), patch.object(smoke.subprocess,"run",side_effect=run):
                     self.assertEqual(int(missing),smoke.native_backend_smoke(Path("native.zip"),output,"win32"))
 
     def test_windows_uses_the_extracted_zip_launcher(self):
@@ -193,10 +193,10 @@ while True:
             work = Path(directory)
             package = work / "portable.zip"
             with zipfile.ZipFile(package, "w") as archive:
-                archive.writestr("Metrolist.exe", b"launcher")
+                archive.writestr("Al-Toke.exe", b"launcher")
                 archive.writestr("runtime/bin/server/jvm.dll", b"runtime")
             with smoke.packaged_command(package, work, "win32", None) as command:
-                self.assertEqual([str(work / "app/Metrolist.exe")], command)
+                self.assertEqual([str(work / "app/Al-Toke.exe")], command)
                 self.assertEqual(b"launcher", Path(command[0]).read_bytes())
                 self.assertTrue((work / "app/runtime/bin/server/jvm.dll").is_file())
 
@@ -257,10 +257,10 @@ while True:
         process = Mock(pid=123, returncode=0)
         process.poll.return_value = 0
         with patch.object(smoke.subprocess, "run") as run:
-            smoke.quit_app(process, r"C:\app\Metrolist.exe", "win32")
+            smoke.quit_app(process, r"C:\app\Al-Toke.exe", "win32")
         script = run.call_args.args[0][-1]
         self.assertIn("CloseMainWindow()", script)
-        self.assertIn(r"C:\app\Metrolist.exe", script)
+        self.assertIn(r"C:\app\Al-Toke.exe", script)
         self.assertNotIn("Stop-Process", script)
         process.wait.assert_called_once_with(timeout=smoke.SHUTDOWN_SECONDS)
 
@@ -269,10 +269,10 @@ while True:
             with self.subTest(java_trace=trace):
                 process = Mock(pid=123)
                 process.poll.return_value = None
-                process.wait.side_effect = [subprocess.TimeoutExpired("Metrolist.exe", 2), None]
+                process.wait.side_effect = [subprocess.TimeoutExpired("Al-Toke.exe", 2), None]
                 with patch.object(smoke.subprocess, "run") as run:
                     with self.assertRaises(subprocess.TimeoutExpired):
-                        smoke.quit_app(process, r"C:\app\Metrolist.exe", "win32", java_trace=trace)
+                        smoke.quit_app(process, r"C:\app\Al-Toke.exe", "win32", java_trace=trace)
                 self.assertEqual(["taskkill", "/PID", "123", "/T", "/F"], run.call_args.args[0])
                 if trace:
                     self.assertIn("Get-Process -Id 123", run.call_args_list[0].args[0][-1])

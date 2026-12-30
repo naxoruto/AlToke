@@ -107,7 +107,7 @@ class PipelineTest(unittest.TestCase):
             self.assertIn('"ProductVersion", "14.2.1+abcdef0"', rc)
             self.assertIn('logo.ico', rc)
             (work/'classpath.txt').write_text('app.jar')
-            command = native_image.arguments(work, work, work/'image/Metrolist.exe', 'windows-x64')
+            command = native_image.arguments(work, work, work/'image/Al-Toke.exe', 'windows-x64')
             self.assertIn(f'-H:NativeLinkerOption={work / "windows-resources/metrolist.res"}', command)
             linux = native_image.arguments(work, work, work/'image/Metrolist', 'linux-x64')
             self.assertFalse(any('metrolist.res' in arg for arg in linux))
@@ -118,7 +118,7 @@ class PipelineTest(unittest.TestCase):
     def test_output_argument_leaves_exe_suffix_to_native_image(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory); (work/'classpath.txt').write_text('app.jar')
-            for target, output, expected in [('windows-x64', work/'image/Metrolist.exe', work/'image/Metrolist'),
+            for target, output, expected in [('windows-x64', work/'image/Al-Toke.exe', work/'image/Al-Toke'),
                                              ('linux-x64', work/'image/Metrolist', work/'image/Metrolist')]:
                 command = native_image.arguments(work, work, output, target)
                 self.assertEqual(str(expected), command[command.index('-o') + 1])
@@ -179,14 +179,14 @@ class PipelineTest(unittest.TestCase):
     def test_windows_archive_requires_matching_helper_and_architecture(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory); image=root/'image'; image.mkdir()
-            executable(image/'Metrolist.exe')
+            executable(image/'Al-Toke.exe')
             helper=image/'resources/windows/metro-wv2-helper.exe';executable(helper)
             checksum=helper.with_suffix('.exe.sha256'); checksum.write_text(hashlib.sha256(helper.read_bytes()).hexdigest())
             result=package.package(image,'windows-x64',root/'dist','14.0.0-test')
             with zipfile.ZipFile(result) as archive:
-                self.assertIn('Metrolist.exe',archive.namelist())
+                self.assertIn('Al-Toke.exe',archive.namelist())
                 manifest=json.loads(archive.read('install-manifest.json'))
-                self.assertEqual(manifest['launcher'],'Metrolist.exe')
+                self.assertEqual(manifest['launcher'],'Al-Toke.exe')
                 self.assertEqual(manifest['architecture'],'x86_64')
             executable(image/'foreign.dll',0xAA64)
             with self.assertRaisesRegex(ValueError,'x64'):

@@ -85,7 +85,7 @@ internal fun prepareAppOwnedDirectory(
         }
     }
     check(Files.isWritable(directoryPath)) {
-        "Metrolist cannot create a writable WebView data directory at ${directory.absolutePath}"
+        "Al-Toke cannot create a writable WebView data directory at ${directory.absolutePath}"
     }
 }
 

@@ -1,147 +1,133 @@
 #!/usr/bin/env python3
 """
-Generate installer icon files (logo.png, logo.ico, logo.icns) from the
-raw white-on-transparent logo, composited onto a coloured circle background
-that matches the app's default dynamic icon (DefaultThemeColor = #000000).
+Generate the raster app icons from the vector logo.
 
 Usage:
-  python3 scripts/gen_icons.py
+  python3 scripts/gen_icons.py         desktop installer icons (logo.png, logo.ico, logo.icns)
+  python3 scripts/gen_icons.py --all   those plus the in-app, Android TV, store and iOS images
 
-Inputs  (from desktopApp/src/desktopMain/resources/):
-  logo.svg  — rendered via cairosvg when available (best quality)
-  logo.png  — fallback; must be the raw white-on-transparent version from git
+Inputs:
+  desktopApp/src/desktopMain/resources/logo.svg   the symbol, centred in a 1000 x 1000 view box
+  assets/logo/wordmark.svg                        the name, for wide images
 
-Outputs (written to the same resources directory):
-  logo.png  — 512×512 coloured circle + white M  (Linux .deb / .rpm / AppImage)
-  logo.ico  — multi-size ICO                      (Windows .msi)
-  logo.icns — macOS icon bundle via iconutil       (macOS .dmg, macOS only)
+Only absolute M, C and Z path commands and circles are supported, so Pillow is the only dependency.
+The Android vector drawables hold the same paths and are not generated here.
 """
 
-import os
+import re
 import sys
-import platform
-import subprocess
-import tempfile
 from pathlib import Path
-from io import BytesIO
+from xml.etree import ElementTree
 
 REPO_ROOT = Path(__file__).parent.parent
 RESOURCES = REPO_ROOT / "desktopApp" / "src" / "desktopMain" / "resources"
+SYMBOL = RESOURCES / "logo.svg"
+WORDMARK = REPO_ROOT / "assets" / "logo" / "wordmark.svg"
 
-ICON_COLOR = (0x00, 0x00, 0x00, 255)
-
+BACKGROUND = (0x13, 0x10, 0x16, 255)
 ICO_SIZES = [16, 32, 48, 64, 128, 256]
-
-# Cache the source logo before generated icons overwrite it.
-_original_png_bytes: bytes = (RESOURCES / "logo.png").read_bytes()
+SUPERSAMPLING = 4
 
 
-def render_svg_to_rgba(size: int) -> "Image.Image":
-    """Render logo.svg to a transparent RGBA image at the given size."""
-    from PIL import Image
-
-    svg_path = RESOURCES / "logo.svg"
-
-    try:
-        import cairosvg  # type: ignore
-        png_bytes = cairosvg.svg2png(
-            url=str(svg_path),
-            output_width=size,
-            output_height=size,
-        )
-        return Image.open(BytesIO(png_bytes)).convert("RGBA")
-    except Exception:
-        pass
-
-    img = Image.open(BytesIO(_original_png_bytes)).convert("RGBA")
-    if img.size != (size, size):
-        img = img.resize((size, size), Image.LANCZOS)
-    return img
+def flatten(path_data: str) -> list:
+    """Turn M/C/Z path data into polygons."""
+    polygons = []
+    for command, arguments in re.findall(r"([MCZ])([^MCZ]*)", path_data):
+        numbers = [float(value) for value in re.findall(r"-?[\d.]+", arguments)]
+        points = list(zip(numbers[::2], numbers[1::2]))
+        if command == "M":
+            polygons.append(points)
+        for index in range(0, len(points) - 2, 3) if command == "C" else ():
+            start, (first, second, end) = polygons[-1][-1], points[index:index + 3]
+            for step in range(1, 33):
+                t = step / 32
+                weights = (1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3
+                polygons[-1].append(tuple(
+                    sum(weight * point[axis] for weight, point in zip(weights, (start, first, second, end)))
+                    for axis in (0, 1)
+                ))
+    return polygons
 
 
-def make_icon(canvas: int) -> "Image.Image":
-    """Coloured circle + white logo at 55 % scale, on a transparent canvas."""
+def draw_svg(image, path: Path, left: float, top: float, width: float) -> None:
+    """Composite an SVG onto an RGBA image, scaled to the given width."""
+    from PIL import Image, ImageChops, ImageColor, ImageDraw
+
+    root = ElementTree.parse(path).getroot()
+    scale = width / float(root.get("viewBox").split()[2]) * SUPERSAMPLING
+    offset_x, offset_y = left * SUPERSAMPLING, top * SUPERSAMPLING
+    large = (image.width * SUPERSAMPLING, image.height * SUPERSAMPLING)
+    for element in root:
+        mask = Image.new("1", large)
+        if element.tag.endswith("circle"):
+            x, y, radius = (float(element.get(name)) for name in ("cx", "cy", "r"))
+            box = [(x - radius) * scale + offset_x, (y - radius) * scale + offset_y,
+                   (x + radius) * scale + offset_x, (y + radius) * scale + offset_y]
+            ImageDraw.Draw(mask).ellipse(box, fill=1)
+        else:
+            for polygon in flatten(element.get("d")):
+                layer = Image.new("1", large)
+                points = [(x * scale + offset_x, y * scale + offset_y) for x, y in polygon]
+                ImageDraw.Draw(layer).polygon(points, fill=1)
+                mask = ImageChops.logical_xor(mask, layer)
+        coverage = mask.convert("L").resize(image.size, Image.Resampling.BOX)
+        colour = Image.new("RGBA", image.size, ImageColor.getrgb(element.get("fill")) + (255,))
+        colour.putalpha(coverage)
+        image.alpha_composite(colour)
+
+
+def make_icon(canvas: int, shape: str = "circle", symbol: float = 0.84):
+    """The symbol on a dark circle, a full-bleed square, or nothing. `symbol` is its view box size as a share of the canvas."""
     from PIL import Image, ImageDraw
 
-    bg = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(bg)
-    draw.ellipse([0, 0, canvas - 1, canvas - 1], fill=ICON_COLOR)
-
-    logo_px = int(canvas * 0.55)
-    logo = render_svg_to_rgba(logo_px)
-
-    ox = (canvas - logo_px) // 2
-    oy = (canvas - logo_px) // 2
-    bg.paste(logo, (ox, oy), logo)
-    return bg
+    icon = Image.new("RGBA", (canvas, canvas), BACKGROUND if shape == "square" else (*BACKGROUND[:3], 0))
+    if shape == "circle":
+        large = canvas * SUPERSAMPLING
+        mask = Image.new("L", (large, large))
+        ImageDraw.Draw(mask).ellipse([0, 0, large - 1, large - 1], fill=255)
+        icon.paste(BACKGROUND, (0, 0), mask.resize(icon.size, Image.Resampling.BOX))
+    size = canvas * symbol
+    draw_svg(icon, SYMBOL, (canvas - size) / 2, (canvas - size) / 2, size)
+    return icon
 
 
+def make_banner(width: int, height: int):
+    """The symbol above the name, for launchers that show a wide tile."""
+    from PIL import Image
 
-def write_linux_png():
-    img = make_icon(512)
-    out = RESOURCES / "logo.png"
-    img.save(str(out), "PNG")
-    print(f"  logo.png  -> {out}")
-
-
-def write_windows_ico():
-    base = make_icon(256)
-    out = RESOURCES / "logo.ico"
-    base.save(
-        str(out),
-        format="ICO",
-        sizes=[(s, s) for s in ICO_SIZES],
-    )
-    print(f"  logo.ico  -> {out}")
+    banner = Image.new("RGBA", (width, height), BACKGROUND)
+    symbol, wordmark = height * 0.68, width * 0.46
+    draw_svg(banner, SYMBOL, (width - symbol) / 2, height * 0.04, symbol)
+    draw_svg(banner, WORDMARK, (width - wordmark) / 2, height * 0.73, wordmark)
+    return banner
 
 
-def write_macos_icns():
-    """Requires macOS + iconutil (ships with Xcode Command Line Tools)."""
-    with tempfile.TemporaryDirectory() as td:
-        iconset = Path(td) / "icon.iconset"
-        iconset.mkdir()
-
-        # macOS standard iconset requires both 1× and 2× variants
-        for base_size in [16, 32, 128, 256, 512]:
-            make_icon(base_size).save(
-                str(iconset / f"icon_{base_size}x{base_size}.png")
-            )
-            make_icon(base_size * 2).save(
-                str(iconset / f"icon_{base_size}x{base_size}@2x.png")
-            )
-
-        out = RESOURCES / "logo.icns"
-        result = subprocess.run(
-            ["iconutil", "-c", "icns", str(iconset), "-o", str(out)],
-            capture_output=True,
-        )
-        if result.returncode != 0:
-            print(
-                f"  iconutil failed: {result.stderr.decode().strip()}",
-                file=sys.stderr,
-            )
-            sys.exit(1)
-        print(f"  logo.icns -> {out}")
+def write_desktop_icons() -> None:
+    make_icon(512).save(RESOURCES / "logo.png")
+    # Each size is drawn on its own: scaling the largest one down blurs the taskbar and tray sizes.
+    icons = [make_icon(size, symbol=0.98 if size <= 32 else 0.84) for size in ICO_SIZES]
+    icons[-1].save(RESOURCES / "logo.ico", sizes=[icon.size for icon in icons], append_images=icons[:-1])
+    make_icon(1024).save(RESOURCES / "logo.icns")
 
 
+def write_other_images() -> None:
+    make_icon(512, "none", 1).save(RESOURCES / "logo_dark.png")
+    make_icon(512, "none", 1).save(REPO_ROOT / "shared/src/commonMain/composeResources/drawable/logo.png")
+    make_banner(320, 180).convert("RGB").save(REPO_ROOT / "androidApp/src/main/res/mipmap-xhdpi/tv_banner.png")
+    for path in ("assets/ic_launcher-playstore.png", "fastlane/metadata/android/en-US/images/icon.png"):
+        make_icon(512, "square").save(REPO_ROOT / path)
+    make_icon(1024, "square").convert("RGB").save(REPO_ROOT / "iosApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
 
-def main():
+
+def main() -> None:
     try:
-        from PIL import Image  # noqa: F401
+        import PIL  # noqa: F401
     except ImportError as error:
         raise SystemExit("Pillow is required; install the pinned icon-generation dependency first") from error
 
-    os_name = platform.system()
-    print(f"Generating installer icons (platform={os_name})...")
-
-    write_linux_png()
-
-    if os_name == "Windows":
-        write_windows_ico()
-    elif os_name == "Darwin":
-        write_macos_icns()
-
-    print("Done.")
+    write_desktop_icons()
+    if "--all" in sys.argv[1:]:
+        write_other_images()
 
 
 if __name__ == "__main__":
