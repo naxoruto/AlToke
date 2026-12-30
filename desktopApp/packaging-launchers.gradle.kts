@@ -361,7 +361,14 @@ private class MergeWindowsJarsAction(
         check(merged.renameTo(appJar)) { "Cannot create $appJar" }
         val mainClass = otherLines.indexOfFirst { it.startsWith("app.mainclass=") }
         check(mainClass >= 0) { "Missing main class in $launcherConfig" }
-        val lines = otherLines.toMutableList().apply { add(mainClass, classpathPrefix + appJar.name) }
+        // HotSpot neither uses nor replaces an archive recorded for another classpath, so each app JAR names its own.
+        val archiveOption = Regex("^(java-options=-XX:SharedArchiveFile=.*/appcds-)[^/]+(\\.jsa)$")
+        check(otherLines.count(archiveOption::matches) == 1) { "Missing CDS archive option in $launcherConfig" }
+        val lines =
+            otherLines
+                .map { it.replace(archiveOption) { match -> match.groupValues[1] + hash + match.groupValues[2] } }
+                .toMutableList()
+                .apply { add(mainClass, classpathPrefix + appJar.name) }
         launcherConfig.writeText(lines.joinToString("\n", postfix = "\n"))
     }
 }
