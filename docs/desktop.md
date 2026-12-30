@@ -246,6 +246,8 @@ make flatpak-bundle
 
 `desktopApp/build.gradle.kts` defines launcher options. Packaging generates a Java 25 base CDS archive with the target jlinked VM and the launcher's module options, without running the app. [AutoCreateSharedArchive](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html#creating-dynamic-cds-archive-file-with--xxautocreatesharedarchive) saves an optional `appcds-<bundle-id>.jsa` dynamic archive on normal exit and reuses it on later launches.
 
+Windows packages merge the app's JARs into one `al-toke-<hash>.jar`. Recording the archive on a first launch is slow on Windows when the classpath has many files. On a Core i9-14900HX laptop with Windows 11, a first launch with 170 JARs took 54 to 88 seconds and a first launch with one JAR took about 6 seconds.
+
 The packaging JDK must be Java 25.0.5.1 or a newer Java 25 update, including when supplied through `metrolist.desktop.javaHome`. This fixes [CVE-2026-114938](https://adoptium.net/news/2026/11/temurin-november-2026-cspu-java4shell/) in the bundled runtime. The existing C1 launcher setting also blocks the affected C2 intrinsic, but does not replace the runtime update.
 
 Windows JVM packages include `jdk.accessibility` so Windows can load Java Access Bridge when assistive technology is enabled, and Linux JVM packages include `jdk.security.auth` for D-Bus portal authentication. Native-image builds use the full GraalVM JDK and the existing AWT AccessBridge metadata rather than a jlink module list.

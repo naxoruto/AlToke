@@ -1,7 +1,17 @@
 import groovy.json.JsonOutput
+import org.gradle.api.Action
+import org.gradle.api.Task
 import org.gradle.api.tasks.bundling.Zip
 import java.io.File
+import java.io.OutputStream
 import java.nio.file.Files
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.time.LocalDateTime
+import java.util.HexFormat
+import java.util.jar.JarFile
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 val appVersion = providers.gradleProperty("appVersion").get()
 
@@ -291,6 +301,83 @@ exec "$DIR/Metrolist.bin" "$@"
 
 tasks.matching { it.name == "packageReleaseAppImage" || it.name == "createReleaseDistributable" }.configureEach {
     finalizedBy("patchLinuxLauncher")
+}
+
+// Recording the CDS archive on a first launch takes about a minute on Windows with 170 JARs, and seconds with one.
+private class MergeWindowsJarsAction(
+    private val appDirectory: File,
+) : Action<Task> {
+    override fun execute(task: Task) {
+        val launcherConfig = appDirectory.resolve("Al-Toke.cfg")
+        val classpathPrefix = "app.classpath=\$APPDIR\\"
+        val (classpath, otherLines) = launcherConfig.readLines().partition { it.startsWith(classpathPrefix) }
+        val jars = classpath.map { appDirectory.resolve(it.removePrefix(classpathPrefix)) }
+        check(jars.size > 1 && jars.all(File::isFile)) { "Unexpected Windows launcher classpath in $launcherConfig" }
+
+        val merged = appDirectory.resolve("merged.jar")
+        val services = sortedMapOf<String, StringBuilder>()
+        val written = mutableSetOf<String>()
+        ZipOutputStream(merged.outputStream().buffered()).use { output ->
+            fun write(
+                name: String,
+                content: ByteArray,
+            ) {
+                output.putNextEntry(ZipEntry(name).apply { timeLocal = LocalDateTime.of(1980, 2, 1, 0, 0) })
+                output.write(content)
+                output.closeEntry()
+            }
+            write(JarFile.MANIFEST_NAME, "Manifest-Version: 1.0\r\nMulti-Release: true\r\n\r\n".toByteArray())
+            jars.forEach { jar ->
+                JarFile(jar).use { archive ->
+                    val attributes = archive.manifest?.mainAttributes
+                    val multiRelease = attributes?.getValue("Multi-Release").toBoolean()
+                    archive.entries().asSequence().filterNot { it.isDirectory }.forEach entry@{ entry ->
+                        val name = entry.name
+                        if (name == JarFile.MANIFEST_NAME || name.matches(Regex("META-INF/[^/]+\\.(SF|RSA|DSA|EC)"))) return@entry
+                        if (name.startsWith("META-INF/versions/") && !multiRelease) return@entry
+                        val content = archive.getInputStream(entry).use { it.readBytes() }
+                        if (name.startsWith("META-INF/services/")) {
+                            services.getOrPut(name, ::StringBuilder).appendLine(content.decodeToString())
+                        } else if (written.add(name)) {
+                            // The first JAR wins, as it does on the original classpath.
+                            write(name, content)
+                        }
+                    }
+                }
+            }
+            services.forEach { (name, providers) -> write(name, providers.toString().toByteArray()) }
+        }
+
+        // JavaCPP caches extracted libraries under the JAR name, so new contents need a new name.
+        val hash =
+            merged.inputStream().use { input ->
+                DigestInputStream(input, MessageDigest.getInstance("SHA-256")).use { digest ->
+                    digest.copyTo(OutputStream.nullOutputStream())
+                    HexFormat.of().formatHex(digest.messageDigest.digest()).take(32)
+                }
+            }
+        jars.forEach { check(it.delete()) { "Cannot delete $it" } }
+        val appJar = appDirectory.resolve("al-toke-$hash.jar")
+        check(merged.renameTo(appJar)) { "Cannot create $appJar" }
+        val mainClass = otherLines.indexOfFirst { it.startsWith("app.mainclass=") }
+        check(mainClass >= 0) { "Missing main class in $launcherConfig" }
+        val lines = otherLines.toMutableList().apply { add(mainClass, classpathPrefix + appJar.name) }
+        launcherConfig.writeText(lines.joinToString("\n", postfix = "\n"))
+    }
+}
+
+if (org.gradle.internal.os.OperatingSystem
+        .current()
+        .isWindows
+) {
+    val appDirectory =
+        layout.buildDirectory
+            .dir("compose/binaries/main-release/app/Al-Toke/app")
+            .get()
+            .asFile
+    tasks.matching { it.name == "createReleaseDistributable" }.configureEach {
+        doLast(MergeWindowsJarsAction(appDirectory))
+    }
 }
 
 fun registerWindowsPortableArchive(
