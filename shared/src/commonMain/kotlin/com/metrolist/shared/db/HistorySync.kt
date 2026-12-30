@@ -42,25 +42,31 @@ suspend fun MusicDatabase.exportHistorySyncBatch(
     require(limit in 1..200)
     return withDatabaseTransaction {
         val identities = dao().historySyncIdentities(afterSyncId, limit + 1)
-        val records =
-            identities.take(limit).map { identity ->
-                if (identity.deleted) {
-                    HistorySyncRecord(identity.syncId, identity.origin, true)
-                } else {
-                    val event = requireNotNull(dao().historySyncEvent(requireNotNull(identity.eventId)))
-                    val song = requireNotNull(dao().song(event.songId).first()).toSongItem()
-                    HistorySyncRecord(
-                        identity.syncId,
-                        identity.origin,
-                        false,
-                        song,
-                        event.timestamp.toInstant(TimeZone.UTC).toEpochMilliseconds(),
-                        event.playTime.takeIf { event.playTimeKnown },
-                    )
-                }
-            }
+        val records = identities.take(limit).map { historySyncRecord(it) }
         HistorySyncBatch(records, records.lastOrNull()?.syncId.takeIf { identities.size > limit })
     }
+}
+
+/** Reads the listed records as they are now; one deleted since the list was made becomes a deletion marker. */
+internal suspend fun MusicDatabase.exportHistorySyncRecords(syncIds: List<String>): HistorySyncBatch {
+    require(syncIds.size in 1..200)
+    return withDatabaseTransaction {
+        HistorySyncBatch(syncIds.mapNotNull { dao().historySyncIdentity(it) }.map { historySyncRecord(it) }, nextCursor = null)
+    }
+}
+
+private suspend fun MusicDatabase.historySyncRecord(identity: HistorySyncIdentity): HistorySyncRecord {
+    if (identity.deleted) return HistorySyncRecord(identity.syncId, identity.origin, true)
+    val event = requireNotNull(dao().historySyncEvent(requireNotNull(identity.eventId)))
+    val song = requireNotNull(dao().song(event.songId).first()).toSongItem()
+    return HistorySyncRecord(
+        identity.syncId,
+        identity.origin,
+        false,
+        song,
+        event.timestamp.toInstant(TimeZone.UTC).toEpochMilliseconds(),
+        event.playTime.takeIf { event.playTimeKnown },
+    )
 }
 
 suspend fun MusicDatabase.mergeHistorySyncBatch(batch: HistorySyncBatch) {

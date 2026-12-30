@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -57,7 +58,7 @@ class SmartShuffleScheduler(
     ) {
         // A wrap or a step back starts another pass, so cached seeds can be reused.
         if (index < previousIndex) seeds.clear()
-        if (active) schedule()
+        if (active) schedule(settleMs = SKIP_SETTLE_MS)
     }
 
     /** Clears everything remembered about this queue, including suggestions already used. */
@@ -96,10 +97,12 @@ class SmartShuffleScheduler(
         )
     }
 
-    fun schedule() {
+    /** Starts a new pass after [settleMs], so skipping through several songs does not request a radio for each one. */
+    fun schedule(settleMs: Long = 0L) {
         job?.cancel()
         job =
             scope.launch {
+                delay(settleMs)
                 val excluded = queue.items.value.mapTo(mutableSetOf()) { it.id }
                 excluded += seen
                 val externalExclusions =
@@ -136,7 +139,7 @@ class SmartShuffleScheduler(
                     index < queue.items.value.size &&
                     attempts < MAX_ATTEMPTS_PER_PASS &&
                     upcomingSuggestions < MAX_UPCOMING &&
-                    insertedInQueue + inserted < MAX_PER_QUEUE
+                    insertedInQueue < MAX_PER_QUEUE
                 ) {
                     val song = queue.items.value[index]
                     if (song.queueSourceTitle == QUEUE_SOURCE_SMART_SHUFFLE) {
@@ -176,17 +179,16 @@ class SmartShuffleScheduler(
                         excluded += suggestion.id
                         seen += suggestion.id
                         inserted++
+                        insertedInQueue++
                         upcomingSuggestions++
                         Logger.i(TAG, "Inserted ${suggestion.id} after index $index")
+                        // A later fetch in this pass can be cancelled, so report each insertion right away.
+                        onQueueChanged()
                         index++
                     }
                     index++
                 }
                 Logger.i(TAG, "Pass done: inserted=$inserted attempts=$attempts")
-                if (inserted > 0) {
-                    insertedInQueue += inserted
-                    onQueueChanged()
-                }
             }
     }
 
@@ -213,8 +215,6 @@ class SmartShuffleScheduler(
         if (cached != null && now - state.cachedAt < CACHE_TTL_MS) {
             return cached.filter { isValid(it, excluded) }
         }
-        state.attempts++
-        state.lastFetchAt = now
         val page =
             try {
                 withContext(Dispatchers.IO) { providers.radio(seed) }
@@ -223,7 +223,11 @@ class SmartShuffleScheduler(
             } catch (error: Exception) {
                 Logger.w(TAG, "Radio failed for $seed (${error::class.simpleName})")
                 null
-            } ?: return emptyList()
+            }
+        // Counted once the request ends, so a track change that cancels it does not use up a retry.
+        state.attempts++
+        state.lastFetchAt = now
+        if (page == null) return emptyList()
         state.nextPage = page.next
         var songs = page.songs
         state.cached = songs
@@ -297,5 +301,6 @@ class SmartShuffleScheduler(
         const val MAX_INTERVAL = 8
         const val CACHE_TTL_MS = 5L * 60L * 1000L
         const val RETRY_DELAY_MS = 30L * 1000L
+        const val SKIP_SETTLE_MS = 400L
     }
 }

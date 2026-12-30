@@ -5,12 +5,17 @@
 
 package com.metrolist.shared.deviceconnect
 
+import com.metrolist.shared.db.HistorySyncRecord
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.addItemToAlbumPlaylist
 import com.metrolist.shared.db.createAlbumPlaylist
+import com.metrolist.shared.db.deleteHistoryEntries
+import com.metrolist.shared.db.exportHistorySyncBatch
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.db.observeAlbumPlaylistItems
 import com.metrolist.shared.db.observeAlbumPlaylists
 import com.metrolist.shared.db.observeMediaRating
+import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.db.setMediaRating
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
@@ -1717,6 +1722,81 @@ class DeviceConnectManagerIntegrationTest {
                 assertFalse(restored.reportDiscoveredDeviceForTest(unpaired))
             } finally {
                 release(restored)
+            }
+        }
+
+    @Test
+    fun historySyncSendsOnlyWhatThePeerIsMissingAfterTheFirstExchange() =
+        runBlocking<Unit> {
+            val directory = createTempDirectory("device-connect-history-sync").toFile()
+            val databaseA = getDesktopDatabaseBuilder(File(directory, "a.db")).build()
+            val databaseB = getDesktopDatabaseBuilder(File(directory, "b.db")).build()
+            val pushed = mutableListOf<HistorySyncRecord>()
+            var pulls = 0
+            var dropPushes = false
+            lateinit var left: DeviceConnectHistoryExchange
+            lateinit var right: DeviceConnectHistoryExchange
+
+            suspend fun deliver(
+                target: () -> DeviceConnectHistoryExchange,
+                message: HistorySyncMessage,
+            ): Boolean {
+                if (message.type == HistorySyncMessageType.PULL) pulls++
+                if (message.type == HistorySyncMessageType.PUSH) {
+                    if (dropPushes) return false
+                    pushed += checkNotNull(message.batch).records
+                }
+                target().receive(message)
+                return true
+            }
+
+            suspend fun MusicDatabase.play(
+                id: String,
+                playedAt: Long,
+            ) = checkNotNull(recordHistoryPlay(SongItem(id, id, null, emptyList(), null, 240L), playedAt, playTimeMs = 200_000L))
+
+            suspend fun MusicDatabase.playedSongs() =
+                exportHistorySyncBatch()
+                    .records
+                    .filterNot { it.deleted }
+                    .map { checkNotNull(it.song).id }
+                    .toSet()
+
+            left = DeviceConnectHistoryExchange({ databaseA }, { true }, { deliver({ right }, it) })
+            right = DeviceConnectHistoryExchange({ databaseB }, { true }, { deliver({ left }, it) })
+            try {
+                val firstPlay = databaseA.play("a-1", 1_000L)
+                databaseA.play("a-2", 2_000L)
+                databaseB.play("b-1", 3_000L)
+                assertTrue(left.synchronize())
+                assertTrue(right.synchronize())
+                assertEquals(setOf("a-1", "a-2", "b-1"), databaseA.playedSongs())
+                assertEquals(setOf("a-1", "a-2", "b-1"), databaseB.playedSongs())
+                assertFalse(left.hasChanges())
+                assertFalse(right.hasChanges())
+
+                pushed.clear()
+                pulls = 0
+                databaseA.play("a-3", 4_000L)
+                dropPushes = true
+                assertFalse(left.synchronize())
+                dropPushes = false
+                assertTrue(left.hasChanges())
+                assertTrue(left.synchronize())
+                assertEquals(listOf("a-3"), pushed.map { it.song?.id })
+                assertFalse(right.hasChanges())
+
+                pushed.clear()
+                databaseA.deleteHistoryEntries(setOf(firstPlay))
+                assertTrue(left.synchronize())
+                assertEquals(listOf(true), pushed.map { it.deleted })
+                assertEquals(0, pulls)
+                assertEquals(setOf("a-2", "a-3", "b-1"), databaseB.playedSongs())
+                assertFalse(right.hasChanges())
+            } finally {
+                databaseA.close()
+                databaseB.close()
+                directory.deleteRecursively()
             }
         }
 

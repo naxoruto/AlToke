@@ -3,6 +3,7 @@ package com.metrolist.shared.deviceconnect
 import com.metrolist.shared.db.HistorySyncBatch
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.exportHistorySyncBatch
+import com.metrolist.shared.db.exportHistorySyncRecords
 import com.metrolist.shared.db.mergeHistorySyncBatch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -10,6 +11,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
+import kotlin.concurrent.Volatile
 
 internal const val HISTORY_SYNC_VERSION = 1
 private const val HISTORY_SYNC_BATCH_SIZE = 200
@@ -40,7 +42,12 @@ internal data class HistoryChunkPayload(
     val chunk: PlaybackChunkPayload,
 )
 
-/** Each page is acknowledged after its database transaction, so a retry is safe. */
+/**
+ * Each page is acknowledged after its database transaction, so a retry is safe.
+ *
+ * The first exchange of a connection reads the peer's whole history. Later automatic ones only push records the peer
+ * does not have yet, because the peer pushes its own changes the same way.
+ */
 internal class DeviceConnectHistoryExchange(
     private val database: () -> MusicDatabase?,
     private val isAuthorized: suspend () -> Boolean,
@@ -51,35 +58,63 @@ internal class DeviceConnectHistoryExchange(
     private var pending: Pair<String, CompletableDeferred<HistorySyncMessage>>? = null
     private var closed = false
 
-    suspend fun synchronize(): Boolean =
+    // Record ids the peer has, with whether it knows them as deleted.
+    private val peerMutex = Mutex()
+    private val peerRecords = mutableMapOf<String, Boolean>()
+
+    @Volatile private var pulled = false
+
+    /** True when [synchronize] would exchange something without a [synchronize] `full` request. */
+    suspend fun hasChanges(): Boolean = !pulled || database()?.let { pendingSyncIds(it).isNotEmpty() } == true
+
+    /** Set [full] to read the peer's whole history again instead of only sending what it is missing. */
+    suspend fun synchronize(full: Boolean = false): Boolean =
         syncMutex.withLock {
             if (closed || !isAuthorized()) return@withLock false
             try {
                 val db = checkNotNull(database())
-                var cursor: String? = null
-                do {
-                    val response = request(HistorySyncMessageType.PULL, cursor = cursor)
-                    check(response.type == HistorySyncMessageType.PAGE)
-                    val batch = checkNotNull(response.batch)
-                    db.mergeHistorySyncBatch(batch)
-                    check(batch.nextCursor == null || cursor == null || batch.nextCursor > cursor)
-                    cursor = batch.nextCursor
-                } while (cursor != null)
-
-                cursor = null
-                do {
-                    val batch = db.exportHistorySyncBatch(cursor, HISTORY_SYNC_BATCH_SIZE)
-                    check(batch.nextCursor == null || cursor == null || batch.nextCursor > cursor)
+                if (full || !pulled) pull(db)
+                for (syncIds in pendingSyncIds(db).chunked(HISTORY_SYNC_BATCH_SIZE)) {
+                    val batch = db.exportHistorySyncRecords(syncIds)
                     val response = request(HistorySyncMessageType.PUSH, batch = batch)
                     check(response.type == HistorySyncMessageType.SAVED)
-                    cursor = batch.nextCursor
-                } while (cursor != null)
+                    rememberPeerRecords(batch)
+                }
                 true
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
                 false
             }
+        }
+
+    private suspend fun pull(db: MusicDatabase) {
+        pulled = false
+        peerMutex.withLock { peerRecords.clear() }
+        var cursor: String? = null
+        do {
+            val response = request(HistorySyncMessageType.PULL, cursor = cursor)
+            check(response.type == HistorySyncMessageType.PAGE)
+            val batch = checkNotNull(response.batch)
+            db.mergeHistorySyncBatch(batch)
+            rememberPeerRecords(batch)
+            check(batch.nextCursor == null || cursor == null || batch.nextCursor > cursor)
+            cursor = batch.nextCursor
+        } while (cursor != null)
+        pulled = true
+    }
+
+    private suspend fun pendingSyncIds(db: MusicDatabase): List<String> {
+        val identities = db.dao().allHistorySyncIdentities()
+        return peerMutex.withLock {
+            identities.filter { peerRecords[it.syncId].let { deleted -> deleted == null || (it.deleted && !deleted) } }.map { it.syncId }
+        }
+    }
+
+    private suspend fun rememberPeerRecords(batch: HistorySyncBatch) =
+        peerMutex.withLock {
+            // Deletions are permanent, so an older copy of the record never replaces one.
+            batch.records.forEach { peerRecords[it.syncId] = it.deleted || peerRecords[it.syncId] == true }
         }
 
     private suspend fun request(
@@ -110,17 +145,18 @@ internal class DeviceConnectHistoryExchange(
         when (message.type) {
             HistorySyncMessageType.PULL -> {
                 respond(message) {
-                    HistorySyncMessage(
-                        message.requestId,
-                        HistorySyncMessageType.PAGE,
-                        batch = checkNotNull(database()).exportHistorySyncBatch(message.cursor, HISTORY_SYNC_BATCH_SIZE),
-                    )
+                    val batch = checkNotNull(database()).exportHistorySyncBatch(message.cursor, HISTORY_SYNC_BATCH_SIZE)
+                    // A peer that fails to save this page asks for the whole history again.
+                    rememberPeerRecords(batch)
+                    HistorySyncMessage(message.requestId, HistorySyncMessageType.PAGE, batch = batch)
                 }
             }
 
             HistorySyncMessageType.PUSH -> {
                 respond(message) {
-                    checkNotNull(database()).mergeHistorySyncBatch(checkNotNull(message.batch))
+                    val batch = checkNotNull(message.batch)
+                    checkNotNull(database()).mergeHistorySyncBatch(batch)
+                    rememberPeerRecords(batch)
                     HistorySyncMessage(message.requestId, HistorySyncMessageType.SAVED)
                 }
             }

@@ -12,7 +12,6 @@
 package com.metrolist.shared.deviceconnect
 
 import androidx.compose.runtime.snapshotFlow
-import com.metrolist.shared.db.HistorySyncIdentity
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.PersonalLibrarySyncRecord
 import com.metrolist.shared.settings.Settings
@@ -1323,11 +1322,15 @@ class DeviceConnectManager
             suspend fun synchronizePersonalLibrary() {
                 libraryExchange.synchronize()
                 if (_personalLibrarySyncState.value[device.id] == PersonalLibrarySyncStatus.SUCCESS && supportsHistorySync()) {
-                    _personalLibrarySyncState.update { it + (device.id to PersonalLibrarySyncStatus.SYNCING) }
-                    val success = historyExchange.synchronize()
-                    _personalLibrarySyncState.update {
-                        it + (device.id to if (success) PersonalLibrarySyncStatus.SUCCESS else PersonalLibrarySyncStatus.ERROR)
-                    }
+                    synchronizeHistory(full = true)
+                }
+            }
+
+            private suspend fun synchronizeHistory(full: Boolean) {
+                _personalLibrarySyncState.update { it + (device.id to PersonalLibrarySyncStatus.SYNCING) }
+                val success = historyExchange.synchronize(full)
+                _personalLibrarySyncState.update {
+                    it + (device.id to if (success) PersonalLibrarySyncStatus.SUCCESS else PersonalLibrarySyncStatus.ERROR)
                 }
             }
 
@@ -2280,19 +2283,20 @@ class DeviceConnectManager
             @OptIn(kotlinx.coroutines.FlowPreview::class)
             private suspend fun observeAutomaticLibrarySync() {
                 val database = personalLibraryDatabase?.invoke() ?: return
-                var previous: Pair<List<PersonalLibrarySyncRecord>, List<HistorySyncIdentity>>? = null
+                var previousLibrary: List<PersonalLibrarySyncRecord>? = null
                 combine(
                     database.personalLibraryDao().observeSyncRecords(),
                     database.dao().observeHistorySyncIdentities(),
-                ) { library, history -> library to history }
+                ) { library, _ -> library }
                     .debounce(5_000)
-                    .collect { current ->
+                    .collect { library ->
                         if (!supportsPersonalLibrary()) return@collect
-                        if (current == previous) return@collect
-                        synchronizePersonalLibrary()
-                        previous =
-                            database.personalLibraryDao().observeSyncRecords().first() to
-                            database.dao().observeHistorySyncIdentities().first()
+                        if (library != previousLibrary) {
+                            libraryExchange.synchronize()
+                            if (_personalLibrarySyncState.value[device.id] != PersonalLibrarySyncStatus.SUCCESS) return@collect
+                            previousLibrary = database.personalLibraryDao().observeSyncRecords().first()
+                        }
+                        if (supportsHistorySync() && historyExchange.hasChanges()) synchronizeHistory(full = false)
                     }
             }
 

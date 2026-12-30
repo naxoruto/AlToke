@@ -67,7 +67,6 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.text.NumberFormat
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -249,8 +248,7 @@ internal fun personalStarsText(halfStars: Int): String =
 
 @Composable
 internal fun personalRatingNumber(halfStars: Int): String {
-    val locales = LocalConfiguration.current.locales
-    val locale = if (locales.isEmpty) Locale.getDefault() else locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     return remember(locale, halfStars) { NumberFormat.getNumberInstance(locale).format(halfStars / 2.0) }
 }
 
