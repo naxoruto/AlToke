@@ -35,9 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
-import com.metrolist.shared.generated.resources.brand_discord
+import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.brand_github
-import com.metrolist.shared.generated.resources.brand_telegram
+import com.metrolist.shared.generated.resources.brand_upstream
 import com.metrolist.shared.generated.resources.credits_android_designer
 import com.metrolist.shared.generated.resources.credits_android_developer
 import com.metrolist.shared.generated.resources.credits_android_lead
@@ -70,6 +70,7 @@ import org.jetbrains.compose.resources.stringResource as sharedStringResource
 fun rememberAboutScreenText(): AboutScreenText =
     AboutScreenText(
         title = sharedStringResource(Res.string.about),
+        maintainerSection = sharedStringResource(Res.string.app_name),
         creatorSection = sharedStringResource(Res.string.credits_creator_section),
         leadsSection = sharedStringResource(Res.string.credits_leads_section),
         collaborators = sharedStringResource(Res.string.credits_collaborators_section),
@@ -85,9 +86,8 @@ fun rememberAboutScreenText(): AboutScreenText =
         lyricsUiServicesRole = sharedStringResource(Res.string.credits_lyrics_ui_services),
         androidDesignerRole = sharedStringResource(Res.string.credits_android_designer),
         wearOsDesignerRole = sharedStringResource(Res.string.credits_wearos_designer),
-        discord = sharedStringResource(Res.string.brand_discord),
-        telegram = sharedStringResource(Res.string.brand_telegram),
         github = sharedStringResource(Res.string.brand_github),
+        upstream = sharedStringResource(Res.string.brand_upstream),
         license = sharedStringResource(Res.string.credits_license_name),
         licenseDescription = sharedStringResource(Res.string.credits_license_desc),
     )
@@ -135,6 +135,15 @@ data class AboutContributor(
 }
 
 object AboutContributors {
+    /** Develops this fork. Everyone else here built Metrolist, the app it is based on. */
+    val maintainer: AboutContributor =
+        AboutContributor(
+            name = "naxoruto",
+            role = AboutContributorRole.MULTIPLATFORM_DEVELOPMENT,
+            githubHandle = "naxoruto",
+            avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
+        )
+
     val lead: AboutContributor =
         AboutContributor(
             name = "Mo Agamy",
@@ -226,13 +235,12 @@ object AboutContributors {
             ),
         ).sortedBy { it.name.lowercase() }
 
-    val all: List<AboutContributor> = listOf(lead) + leads + collaborators
+    val all: List<AboutContributor> = listOf(maintainer, lead) + leads + collaborators
 }
 
 enum class AboutCommunityLinkKind {
-    DISCORD,
-    TELEGRAM,
     REPOSITORY,
+    UPSTREAM,
     LICENSE,
 }
 
@@ -243,16 +251,16 @@ data class AboutCommunityLink(
 
 val aboutCommunityLinks: List<AboutCommunityLink> =
     listOf(
-        AboutCommunityLink(AboutCommunityLinkKind.DISCORD, "https://discord.com/invite/zrdbeRG2Mt"),
-        AboutCommunityLink(AboutCommunityLinkKind.TELEGRAM, "https://t.me/metrolistapp"),
         AboutCommunityLink(AboutCommunityLinkKind.REPOSITORY, "https://github.com/naxoruto/AlToke"),
+        AboutCommunityLink(AboutCommunityLinkKind.UPSTREAM, "https://github.com/MetrolistGroup/Metrolist"),
     )
 
 val aboutLicenseLink: AboutCommunityLink =
-    AboutCommunityLink(AboutCommunityLinkKind.LICENSE, "https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE")
+    AboutCommunityLink(AboutCommunityLinkKind.LICENSE, "https://github.com/naxoruto/AlToke/blob/main/LICENSE")
 
 data class AboutScreenText(
     val title: String,
+    val maintainerSection: String,
     val creatorSection: String,
     val leadsSection: String,
     val collaborators: String,
@@ -268,9 +276,8 @@ data class AboutScreenText(
     val lyricsUiServicesRole: String,
     val androidDesignerRole: String,
     val wearOsDesignerRole: String,
-    val discord: String,
-    val telegram: String,
     val github: String,
+    val upstream: String,
     val license: String,
     val licenseDescription: String,
 ) {
@@ -292,9 +299,8 @@ data class AboutScreenText(
 
     fun communityLabel(kind: AboutCommunityLinkKind): String =
         when (kind) {
-            AboutCommunityLinkKind.DISCORD -> discord
-            AboutCommunityLinkKind.TELEGRAM -> telegram
             AboutCommunityLinkKind.REPOSITORY -> github
+            AboutCommunityLinkKind.UPSTREAM -> upstream
             AboutCommunityLinkKind.LICENSE -> license
         }
 }
@@ -310,9 +316,8 @@ internal fun CommunitySection(
                 PlayerMenuAction(
                     icon =
                         when (link.kind) {
-                            AboutCommunityLinkKind.DISCORD -> MetrolistIconsBrand.Discord
-                            AboutCommunityLinkKind.TELEGRAM -> MetrolistIconsBrand.Telegram
                             AboutCommunityLinkKind.REPOSITORY -> MetrolistIconsBrand.Github
+                            AboutCommunityLinkKind.UPSTREAM -> MetrolistIconsBrand.Github
                             AboutCommunityLinkKind.LICENSE -> MetrolistIcons.Outlined.Info
                         },
                     title = text.communityLabel(link.kind),

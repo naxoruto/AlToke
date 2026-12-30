@@ -29,6 +29,7 @@ Read these when working on the corresponding feature. They are not prerequisites
 
 ## Release and CI
 
+- [Al-Toke releases](releasing.md#al-toke-releases) covers how this fork publishes its packages.
 - [Releasing](releasing.md) covers version changes, stable releases and [nightly prereleases](releasing.md#nightly-prereleases).
 - [Build performance](build-performance.md) covers release build bottlenecks, caching and compiler settings.
 - [Dependency updates](dependencies.md) records compatibility holds and upstream build warnings.

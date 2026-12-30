@@ -179,7 +179,7 @@ object DesktopBackupRestoreManager {
                     entry = zip.nextEntry
                 }
             }
-            check(foundData) { "Backup does not contain Metrolist data" }
+            check(foundData) { "Backup does not contain Al-Toke data" }
             val stagedWal = File(restoreDir, "$BACKUP_DATABASE_ENTRY-wal")
             check(!stagedWal.exists() || File(restoreDir, BACKUP_DATABASE_ENTRY).exists()) { "Backup WAL has no database" }
             val portableSettings = File(restoreDir, BACKUP_SETTINGS_ENTRY).takeIf(File::exists)

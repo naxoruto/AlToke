@@ -1,5 +1,17 @@
 # Releasing
 
+## Al-Toke releases
+
+Al-Toke publishes its packages by hand. The rest of this page describes Metrolist's `release.yml`, which is skipped outside `MetrolistGroup/Metrolist` because it needs Metrolist's runners, credentials, stores and Windows installer.
+
+1. Set `appVersion` in `gradle.properties` and raise `versionCode` in `androidApp/build.gradle.kts`. Apps only announce a release with a higher version.
+2. On Windows, run `./gradlew :desktopApp:assembleWindowsRelease` and rename `dist/Metrolist-Desktop-Windows.zip` to `Al-Toke-Windows.zip`.
+3. Set `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`, run `./gradlew :androidApp:assembleRelease` and rename the APK to `Al-Toke.apk`. Android accepts an update only when it is signed with the same key, so keep a backup of the keystore outside the repository.
+4. Write the `SHA256SUMS` file for both packages.
+5. Create a draft GitHub release with the tag `v<appVersion>`, attach the three files, test the downloads and publish it. The updater reads the tag and `Al-Toke.apk`, so keep both names. Do not attach a `metrolist-installer-windows-*` file: that installer only accepts Metrolist.
+
+GPL-3.0 requires offering the source of the published packages, so build them from the tagged commit.
+
 Desktop jobs run the [FFmpeg Actions cache action](build-performance.md#ffmpeg-cache) before Gradle. Main and release-tag builds can restore main's caches; a miss builds and verifies the dependency in the packaging job. The six-platform warmer also runs weekly and when main's FFmpeg inputs change. There are no dependency releases or pin files to publish before an app release.
 
 Change `appVersion` only with release authorization. Workflows own signing, checksums, publication and cleanup. Package names and download channels are in [installation](install/README.md#get-the-package).

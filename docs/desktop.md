@@ -391,7 +391,7 @@ A useful report also includes the app version, the song's YouTube Music URL, the
 
 ## Updates and restore
 
-Desktop checks the public Metrolist release list and keeps cached notes after failures. Registered Windows installations can download and verify stable installers. Portable installations, other systems and prereleases open the release page.
+Desktop checks Al-Toke's public release list and keeps cached notes after failures. Registered Windows installations can download and verify stable installers. Portable installations, other systems and prereleases open the release page.
 
 Song listening-time totals receive a versioned, atomic repair on the first database open on each platform. Later opens read the completion marker without scanning event history. Backup staging and legacy conversion clear the marker so restored totals are checked again; imports of measured history repair totals within the import transaction. Failed repairs leave the marker incomplete and retry on the next open.
 

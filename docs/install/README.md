@@ -1,10 +1,12 @@
-# Install Metrolist KMP
+# Install Al-Toke
 
 Choose your platform: [Android](android.md), [iOS and iPadOS](ios.md), [Windows](windows.md), [macOS](macos.md), or [Linux](linux.md).
 
 ## Get the package
 
-Use [Metrolist releases](https://github.com/MetrolistGroup/Metrolist/releases) for downloads. The table describes workflow outputs, not a guarantee that every package is published.
+Download Al-Toke from [its releases](https://github.com/naxoruto/AlToke/releases/latest). It publishes `Al-Toke-Windows.zip` for Windows x64 and `Al-Toke.apk` for Android.
+
+The other packages below, and the package managers in the platform guides, belong to Metrolist and install Metrolist. Use [Metrolist releases](https://github.com/MetrolistGroup/Metrolist/releases) for them. The table describes workflow outputs, not a guarantee that every package is published.
 
 The [release workflow](../../.github/workflows/release.yml) defines these packages. `VERSION` below means the version in the download's filename.
 
