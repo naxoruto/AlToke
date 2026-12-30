@@ -153,6 +153,7 @@ interface AndroidPlaybackPlayer {
     fun restoreQueue(
         snapshot: MusicQueueSnapshot,
         currentTrackChanged: Boolean = false,
+        keepSmartShuffle: Boolean = false,
     )
 
     val playbackState: Int

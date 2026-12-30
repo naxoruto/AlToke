@@ -1414,7 +1414,11 @@ class PlayerConnection(
 
     override fun setShuffleMode(mode: ShuffleMode) {
         if (deferUntilConnected { setShuffleMode(mode) }) return
-        if (AndroidDeviceConnect.intercept(
+        // Device Connect commands only carry shuffle on or off. When this device plays the shared session,
+        // the mode is applied here and the resulting queue is published to the linked devices.
+        val hostsSharedPlayback = AndroidDeviceConnect.manager.remote.isHosting && !AndroidListenTogetherManager.isGuestPlaybackLocked
+        if (!hostsSharedPlayback &&
+            AndroidDeviceConnect.intercept(
                 DcPlaybackCommand(
                     DcPlaybackAction.SHUFFLE,
                     enabled = mode != ShuffleMode.NORMAL,
@@ -1427,6 +1431,7 @@ class PlayerConnection(
         service.player.setShuffleMode(mode)
         _shuffleMode.value = mode
         _shuffleModeEnabled.value = mode != ShuffleMode.NORMAL
+        AndroidDeviceConnect.manager.remote.localStateChanged()
     }
 
     override fun startSleepTimer(

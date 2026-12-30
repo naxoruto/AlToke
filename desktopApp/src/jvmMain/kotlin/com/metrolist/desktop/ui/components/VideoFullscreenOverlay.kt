@@ -101,7 +101,6 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.playback.PendingSeekPosition
-import com.metrolist.shared.playback.ShuffleMode
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -934,7 +933,7 @@ private fun FullscreenVideoControls(
                                 null
                             },
                         isShuffled = PlayerState.shuffleEnabled,
-                        onSmartShuffleClick = PlayerState.shuffleSelectionAction(ShuffleMode.SMART),
+                        onSmartShuffleClick = PlayerState.smartShuffleToggleAction(),
                         isSmartShuffled = PlayerState.smartShuffleEnabled,
                         onRepeatClick =
                             if (!isListenTogetherGuest) {

@@ -87,6 +87,7 @@ import com.metrolist.shared.playback.SmartShuffleScheduler
 import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.playback.VideoFrame
 import com.metrolist.shared.playback.VideoPlayerStats
+import com.metrolist.shared.playback.continuesSmartShuffleFrom
 import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.ffmpeg.isAudioOutputUnavailable
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
@@ -615,6 +616,8 @@ object PlayerState {
                 if (playback != null) {
                     if (externalReportingEnabled) return@withContext
                     if (controllerPlayback == null) {
+                        // The other device owns the queue from here on, so local suggestions must not be added to its mirror.
+                        endSmartShuffle()
                         beginPlaybackTransition(allowAutomaticCache = false)
                         stopVideo()
                     }
@@ -872,7 +875,10 @@ object PlayerState {
                         isSongBlocked(song) || SongLikeState.isLiked(song.id) || SongLikeState.isDisliked(song.id)
                     },
                 ),
-            onQueueChanged = { queueChanged() },
+            onQueueChanged = {
+                queueChanged()
+                deviceConnect.localStateChanged()
+            },
         ).also { it.active = smartShuffleEnabled }
     }
     private var localRepeatMode by mutableStateOf(RepeatMode.OFF)
@@ -2463,7 +2469,7 @@ object PlayerState {
         if (controllerPlaybackProvisional) return
         playbackStateWrites.flush(
             PlaybackStateWrite(
-                queue.snapshots.value,
+                smartShuffle.trimSnapshot(queue.snapshots.value),
                 persistedPlaybackPositionMs(),
                 repeatMode,
                 finite = syncSession.finite,
@@ -2629,7 +2635,12 @@ object PlayerState {
         syncSession.apply(snapshot)
         localRepeatMode = RepeatMode.valueOf(state.repeatMode.name)
         if (appliedDeviceQueue != queueIdentity) {
-            if (!queue.snapshots.value.hasSameStructure(state.queue)) queue.restore(state.queue)
+            val previousQueue = queue.snapshots.value
+            if (!previousQueue.hasSameStructure(state.queue)) queue.restore(state.queue)
+            if (smartShuffleEnabled && !state.queue.continuesSmartShuffleFrom(previousQueue)) {
+                endSmartShuffle()
+                queue.removeAt(smartShuffle.pendingIndices())
+            }
             appliedDeviceQueue = queueIdentity
             radio.syncQueue()
         }
@@ -2804,9 +2815,16 @@ object PlayerState {
 
     fun setShuffleMode(mode: ShuffleMode) {
         if (isListenTogetherGuest() || deviceConnect.isFollowing) return
-        if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = mode != ShuffleMode.NORMAL))) return
+        // Device Connect commands only carry shuffle on or off. When this device plays the shared session,
+        // the mode is applied here and the resulting queue is published to the linked devices.
+        if (!deviceConnect.isHosting &&
+            deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = mode != ShuffleMode.NORMAL))
+        ) {
+            return
+        }
         smartShuffle.cancel()
-        if (smartShuffleEnabled) queue.removeAt(smartShuffle.pendingIndices())
+        // Suggestions can outlive the mode when the queue comes from another device, so always clear them.
+        queue.removeAt(smartShuffle.pendingIndices())
         smartShuffleEnabled = mode == ShuffleMode.SMART
         smartShuffle.active = smartShuffleEnabled
         if (smartShuffleEnabled) smartShuffle.resetSession()
@@ -2816,11 +2834,23 @@ object PlayerState {
             queue.toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
         }
         queueChanged()
+        deviceConnect.localStateChanged()
     }
 
-    fun shuffleSelectionAction(selection: ShuffleMode): (() -> Unit)? {
+    private fun endSmartShuffle() {
+        smartShuffle.cancel()
+        smartShuffle.resetSession()
+        smartShuffle.active = false
+        smartShuffleEnabled = false
+    }
+
+    fun toggleSmartShuffle() {
+        setShuffleMode(if (smartShuffleEnabled) ShuffleMode.SHUFFLE else ShuffleMode.SMART)
+    }
+
+    fun smartShuffleToggleAction(): (() -> Unit)? {
         if (isListenTogetherGuest() || deviceConnect.isFollowing) return null
-        return { setShuffleMode(selection) }
+        return { toggleSmartShuffle() }
     }
 
     fun shuffleToggleAction(): (() -> Unit)? {

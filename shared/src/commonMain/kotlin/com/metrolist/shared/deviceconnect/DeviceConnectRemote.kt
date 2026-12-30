@@ -51,6 +51,9 @@ class DeviceConnectRemote(
         }
 
     val isFollowing: Boolean get() = isActive && state.value.targetId != localDeviceId()
+
+    /** True while this device plays the shared session, so its own queue changes are published to the other devices. */
+    val isHosting: Boolean get() = isActive && !isFollowing
     val queueRevision: Long? get() = canonical?.queueRevision
     val trackRevision: Long? get() = canonical?.trackRevision
 

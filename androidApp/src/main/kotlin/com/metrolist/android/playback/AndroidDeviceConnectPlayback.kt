@@ -153,7 +153,13 @@ internal class AndroidDeviceConnectPlayback(
                 queue.setTitle(desired.title)
                 queue.applyRemoteRecommendationLock(desired.recommendationsLocked)
                 repeatMode.value = desired.repeatMode.toPlayerRepeatMode()
-                if (trackChanged || previousQueue != desiredQueue) player.restoreQueue(desiredQueue, currentTrackChanged = trackChanged)
+                if (trackChanged || previousQueue != desiredQueue) {
+                    player.restoreQueue(
+                        desiredQueue,
+                        currentTrackChanged = trackChanged,
+                        keepSmartShuffle = AndroidDeviceConnect.manager.remote.isHosting,
+                    )
+                }
                 shuffleModeEnabled.value = player.isShuffleEnabled
                 player.setPlaybackSpeed(desired.speed)
                 desired.pitch?.let(player::setPlaybackPitch)

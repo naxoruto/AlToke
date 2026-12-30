@@ -19,7 +19,9 @@ import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.db.setMediaRating
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.playback.QUEUE_SOURCE_SMART_SHUFFLE
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
@@ -51,6 +53,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TestTimeSource
@@ -1430,6 +1433,65 @@ class DeviceConnectManagerIntegrationTest {
                 }
             } finally {
                 release(left, right)
+            }
+        }
+
+    @Test
+    fun hostPublishesSmartShuffleSuggestionsToLinkedDevices() =
+        runTest {
+            val queue = MusicQueue()
+            queue.setQueue(
+                (1..6).map { SongItem(id = "song-$it", title = "Song $it", thumbnail = null, artists = emptyList(), album = null) },
+                0,
+            )
+            queue.toggleShuffle()
+            val port = MemoryPlaybackPort(playingState().copy(queue = queue.snapshot()))
+            val sent = mutableListOf<DcSyncMessage>()
+            val remote =
+                DeviceConnectRemote(
+                    backgroundScope,
+                    localDeviceId = { LEFT_ID },
+                    send = { _, message ->
+                        sent += message
+                        true
+                    },
+                )
+            try {
+                remote.attach(port)
+                assertFalse(remote.isHosting)
+                remote.onPeerConnected(RIGHT_ID)
+                remote.onMessage(RIGHT_ID, DcSyncMessage(DcSyncMessageType.ATTACH, auto = true))
+                testScheduler.runCurrent()
+                assertTrue(remote.isHosting)
+                assertFalse(remote.isFollowing)
+
+                // Shuffle is already on, so the shuffle command alone cannot start Smart shuffle.
+                val shuffled = port.state.value.queue
+                assertTrue(remote.intercept(DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = true)))
+                testScheduler.runCurrent()
+                assertEquals(shuffled.displayedItems, port.state.value.queue.displayedItems)
+
+                val suggestion =
+                    SongItem(
+                        id = "suggestion",
+                        title = "Suggestion",
+                        thumbnail = null,
+                        artists = emptyList(),
+                        album = null,
+                        queueSourceTitle = QUEUE_SOURCE_SMART_SHUFFLE,
+                    )
+                queue.addToQueue(suggestion, insertIndex = 2)
+                port.state.value = port.state.value.copy(queue = queue.snapshot())
+                sent.clear()
+                remote.localStateChanged()
+                testScheduler.runCurrent()
+
+                val published = assertNotNull(sent.last { it.snapshot != null }.snapshot).playback.queue
+                assertEquals(QUEUE_SOURCE_SMART_SHUFFLE, published.displayedItems[2].queueSourceTitle)
+                assertEquals("suggestion", published.displayedItems[2].id)
+                assertTrue(published.isShuffled)
+            } finally {
+                remote.close()
             }
         }
 

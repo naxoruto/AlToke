@@ -80,6 +80,7 @@ import com.metrolist.shared.playback.SmartShuffleScheduler
 import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.playback.YouTubePlaybackReporter
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
+import com.metrolist.shared.playback.continuesSmartShuffleFrom
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
@@ -1425,15 +1426,20 @@ class ExoPlaybackPlayer(
     override fun restoreQueue(
         snapshot: MusicQueueSnapshot,
         currentTrackChanged: Boolean,
+        keepSmartShuffle: Boolean,
     ) {
         requestCounter++
         playbackTransitions.clear()
+        val continuesSmartShuffle = keepSmartShuffle && snapshot.continuesSmartShuffleFrom(queue.snapshot())
         queue.restore(snapshot)
-        if (smartShuffle.active) {
+        if (smartShuffle.active && !continuesSmartShuffle) {
             // Restored queues are startup restores, radio restarts or Device Connect mirrors; a local
             // Smart session never survives them. Startup re-engages via restoreShuffleMode afterward.
+            // The one exception is an edited queue of a shared session that this device plays itself.
             smartShuffle.cancel()
             smartShuffle.active = false
+            // A mirrored queue belongs to the other device and must stay identical to it.
+            if (keepSmartShuffle) queue.removeAt(smartShuffle.pendingIndices())
             smartShuffle.resetSession()
             _shuffleMode.value = ShuffleMode.NORMAL
             Settings.shared.smartShuffleEnabled = false
