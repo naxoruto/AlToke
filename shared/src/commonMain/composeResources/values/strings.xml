@@ -8,7 +8,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Bottom navigation -->
     <!-- Translators: Label for app name in the multiple app screens. -->
-    <string name="app_name" translatable="false">Metrolist</string>
+    <string name="app_name" translatable="false">Al Toke</string>
     <string name="account_menu_license" translatable="false">GPL-3.0 MetrolistGroup</string>
     <!-- Translators: Apple mobile platform name displayed in application information. -->
     <!-- Translators: Navigation label for home in the multiple app screens. -->
@@ -5409,6 +5409,8 @@
     <string name="updates_notification_settings">Android notification settings</string>
     <string name="widget_recognizer_open_result">Open identified song</string>
     <string name="statistics_load_failed">Could not refresh statistics. Try again.</string>
+    <string name="legacy_import_close_metrolist">Close Metrolist, then open Al Toke again to copy your library.</string>
+    <string name="legacy_import_failed">Al Toke could not copy your library from Metrolist. Your original library was not changed. Check the free disk space and open Al Toke again.</string>
     <string name="desktop_platform_unsupported">This operating system is not supported by Metrolist. Use Windows 10 or later, macOS, or a Linux distribution other than Omarchy.</string>
     <string name="desktop_omarchy_unsupported">Metrolist does not run on Omarchy. Use another Linux distribution, Windows 10 or later, or macOS.</string>
     <string name="learn_more">Learn more</string>

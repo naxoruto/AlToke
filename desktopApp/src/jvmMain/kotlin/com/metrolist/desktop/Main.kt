@@ -196,6 +196,8 @@ import com.metrolist.shared.generated.resources.desktop_platform_unsupported
 import com.metrolist.shared.generated.resources.lastfm_session_expired_description
 import com.metrolist.shared.generated.resources.lastfm_session_expired_title
 import com.metrolist.shared.generated.resources.learn_more
+import com.metrolist.shared.generated.resources.legacy_import_close_metrolist
+import com.metrolist.shared.generated.resources.legacy_import_failed
 import com.metrolist.shared.generated.resources.logo_foreground
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.play
@@ -226,6 +228,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.state.coreModule
+import com.metrolist.shared.storage.LegacyMetrolistImport
 import com.metrolist.shared.ui.YouTubeSyncSnackbar
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.Dialog
@@ -950,6 +953,18 @@ private fun exitWithStartupMessage(message: String): Nothing {
     exitProcess(1)
 }
 
+private fun importLegacyMetrolistLibrary() {
+    val result =
+        runCatching { LegacyMetrolistImport.run() }.getOrElse { error ->
+            error.printStackTrace()
+            // Continuing would create an empty library and keep the old one from being copied later.
+            exitWithStartupMessage(runBlocking { getString(Res.string.legacy_import_failed) })
+        }
+    if (result == LegacyMetrolistImport.Result.METROLIST_RUNNING) {
+        exitWithStartupMessage(runBlocking { getString(Res.string.legacy_import_close_metrolist) })
+    }
+}
+
 private fun exitOnOmarchy(): Nothing {
     val message = runBlocking { getString(Res.string.desktop_omarchy_unsupported) }
     System.err.println("$message $STOP_OMARCHY_URL")
@@ -1041,6 +1056,8 @@ private fun runDesktopApp(args: Array<String>) {
         System.setProperty("org.bytedeco.javacpp.cachedir", File(XdgUtils.getXdgCacheHome(), "javacpp").path)
     }
     if (!DesktopSingleInstance.acquire(args)) return
+    // Settings and the database must not be opened before their files are copied.
+    importLegacyMetrolistLibrary()
     installGracefulShutdownSignals()
     DesktopBackupRestoreManager
         .applyPendingRestore(Settings.shared)
@@ -1508,7 +1525,7 @@ private fun runDesktopApp(args: Array<String>) {
             }
         }
 
-        val appTitle = if (BuildConfig.DEBUG) "Metrolist Debug" else "Metrolist"
+        val appTitle = if (BuildConfig.DEBUG) "Al Toke Debug" else "Al Toke"
         val windowTitle =
             if (backendReady) {
                 PlayerState.currentTrack?.takeIf { it.title.isNotBlank() }?.let { track ->
