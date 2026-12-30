@@ -43,6 +43,9 @@ interface HistoryDao {
         limit: Int,
     ): List<HistorySyncIdentity>
 
+    @Query("SELECT * FROM history_sync_record ORDER BY syncId")
+    suspend fun allHistorySyncIdentities(): List<HistorySyncIdentity>
+
     @Query("SELECT * FROM history_sync_record WHERE syncId = :syncId")
     suspend fun historySyncIdentity(syncId: String): HistorySyncIdentity?
 

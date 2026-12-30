@@ -3778,10 +3778,8 @@ class MusicService :
                     if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
                         return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
                     }
-                    // Toggle from the session clears Smart shuffle when turning off and engages plain
-                    // shuffle when turning on, through the single mode entry point.
-                    val next = if (player.isShuffleEnabled) ShuffleMode.NORMAL else ShuffleMode.SHUFFLE
-                    player.setShuffleMode(next)
+                    // The session player forwards the change to a controlled Device Connect target.
+                    media3Player?.shuffleModeEnabled = !player.isShuffleEnabled
                 }
 
                 MediaSessionConstants.ACTION_TOGGLE_START_RADIO -> {

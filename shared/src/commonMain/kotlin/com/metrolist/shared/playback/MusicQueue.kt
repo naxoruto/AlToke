@@ -215,8 +215,24 @@ class MusicQueue {
         val newSongs = if (preventDuplicates) playableSongs.distinctBy { it.id }.filterNot { it.id == currentId } else playableSongs
         if (newSongs.isEmpty()) return
         val entries = newSongs.map { Entry(nextEntryKey++, it) }
+        val originalInsertAt =
+            when {
+                !isShuffled -> {
+                    insertAt
+                }
+
+                // A suggestion belongs to the song it follows. At the end of the original order, turning shuffle off
+                // while it plays would leave nothing after it.
+                newSongs.all { it.queueSourceTitle == QUEUE_SOURCE_SMART_SHUFFLE } -> {
+                    originalEntries.indexOf(displayedEntries.getOrNull(insertAt - 1)) + 1
+                }
+
+                else -> {
+                    originalEntries.size
+                }
+            }
         displayedEntries = displayedEntries.toMutableList().apply { addAll(insertAt, entries) }
-        originalEntries = originalEntries.toMutableList().apply { addAll(if (isShuffled) size else insertAt, entries) }
+        originalEntries = originalEntries.toMutableList().apply { addAll(originalInsertAt, entries) }
         publishItems(_currentIndex.value + if (insertAt <= _currentIndex.value) entries.size else 0)
     }
 

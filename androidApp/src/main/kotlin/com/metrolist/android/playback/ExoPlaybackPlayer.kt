@@ -1459,20 +1459,17 @@ class ExoPlaybackPlayer(
         preserveHistory: Boolean,
     ) {
         val shuffled = mode != ShuffleMode.NORMAL
-        if (queue.shuffleEnabled.value != shuffled) {
-            queue.toggleShuffle(preserveHistory, legacyShuffle = Settings.shared.useLegacyShuffle)
-            cancelNextIfQueueTargetChanged()
-        }
+        var removedSuggestions = false
         if (mode != ShuffleMode.SMART && smartShuffle.active) {
-            val pending = smartShuffle.pendingIndices()
             smartShuffle.cancel()
             smartShuffle.active = false
-            if (pending.isNotEmpty()) {
-                queue.removeAt(pending)
-                cancelNextIfQueueTargetChanged()
-                prepareEnqueuedCurrent(queue) { song, resume -> request(song, resumePlayback = resume) }
-            }
+            // Upcoming suggestions can only be told apart before the original order comes back.
+            removedSuggestions = queue.removeAt(smartShuffle.pendingIndices()) != null
         }
+        val toggled = queue.shuffleEnabled.value != shuffled
+        if (toggled) queue.toggleShuffle(preserveHistory, legacyShuffle = Settings.shared.useLegacyShuffle)
+        if (removedSuggestions || toggled) cancelNextIfQueueTargetChanged()
+        if (removedSuggestions) prepareEnqueuedCurrent(queue) { song, resume -> request(song, resumePlayback = resume) }
         if (mode == ShuffleMode.SMART && !smartShuffle.active) {
             smartShuffle.active = true
             smartShuffle.resetSession()
